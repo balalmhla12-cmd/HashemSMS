@@ -1,0 +1,68 @@
+package com.hashem.sms;
+
+import java.security.SecureRandom;
+
+/** SMS wire format for "message on my account". Pure Java, no Android dependencies. */
+final class SponsorProtocol {
+    static final String REQ = "HSMSREQ", ACC = "HSMSACC", REJ = "HSMSREJ",
+            SEND = "HSMSSEND", RES = "HSMSRES", REV = "HSMSREV";
+    static final int MAX_MESSAGES = 100;
+    static final long MAX_DURATION_MS = 24L * 60 * 60 * 1000;
+    static final int MAX_REQUESTS_PER_DAY = 5;
+    private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    static final class Msg {
+        final String type; final String[] args;
+        Msg(String type, String[] args) { this.type = type; this.args = args; }
+    }
+
+    private SponsorProtocol() { }
+
+    static String newToken(int length) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < length; i++) sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        return sb.toString();
+    }
+
+    static String request(String id, int count) { return REQ + ":" + id + ":" + count; }
+    static String accept(String id, int count, long expiry, String secret) {
+        return ACC + ":" + id + ":" + count + ":" + expiry + ":" + secret;
+    }
+    static String reject(String id) { return REJ + ":" + id; }
+    static String send(String id, String secret, String recipient, String body) {
+        return SEND + ":" + id + ":" + secret + ":" + recipient + ":" + body;
+    }
+    static String result(String id, boolean ok, int used) { return RES + ":" + id + ":" + (ok ? "1" : "0") + ":" + used; }
+    static String revoke(String id) { return REV + ":" + id; }
+
+    /** Parses the first line of a message; returns null if it is not a protocol message. */
+    static Msg parse(String body) {
+        if (body == null) return null;
+        String text = body.trim();
+        int nl = text.indexOf('\n');
+        String head = nl >= 0 && !text.startsWith(SEND) ? text.substring(0, nl).trim() : text;
+        int colon = head.indexOf(':');
+        if (colon <= 0) return null;
+        String type = head.substring(0, colon);
+        int fields;
+        switch (type) {
+            case REQ: fields = 2; break;
+            case ACC: fields = 4; break;
+            case REJ: case REV: fields = 1; break;
+            case SEND: fields = 4; break;
+            case RES: fields = 3; break;
+            default: return null;
+        }
+        String[] parts = head.substring(colon + 1).split(":", fields);
+        if (parts.length != fields) return null;
+        for (int i = 0; i < parts.length; i++) {
+            if (i < fields - 1 || !SEND.equals(type)) parts[i] = parts[i].trim();
+            if (parts[i].isEmpty()) return null;
+        }
+        if (!parts[0].matches("[A-Z0-9]{4,12}")) return null;
+        return new Msg(type, parts);
+    }
+
+    static boolean isProtocol(String body) { return parse(body) != null; }
+}
