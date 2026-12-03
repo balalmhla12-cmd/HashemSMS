@@ -1,0 +1,69 @@
+package com.hashem.sms;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.telephony.SmsManager;
+import android.util.Log;
+import java.util.ArrayList;
+
+/** Implements the *711 approve-before-send flow. The sender's handset sends the final SMS. */
+final class Approval711Service {
+    private static final String TAG="HashemSMS711";
+    private Approval711Service(){}
+    static boolean handleIncoming(Context c,String from,String text){
+        Approval711Protocol.Packet p=Approval711Protocol.parse(text);
+        if(p==null||from==null||from.trim().isEmpty())return false;
+        try{
+            Approval711Store store=new Approval711Store(c);
+            if(Approval711Protocol.REQUEST.equals(p.type)){
+                if(store.find(Approval711Store.IN,p.id,from)==null){
+                    Approval711Store.Entry e=new Approval711Store.Entry();e.role=Approval711Store.IN;e.id=p.id;e.token=p.token;e.peer=from;e.body=p.payload;e.state=Approval711Store.PENDING;e.created=System.currentTimeMillis();store.put(e);
+                    notifyApproval(c,e);
+                }
+            }else{
+                Approval711Store.Entry e=store.find(Approval711Store.OUT,p.id,from);
+                if(e!=null&&Approval711Store.PENDING.equals(e.state)&&e.token.equals(p.token)){
+                    if("A".equals(p.payload)){
+                        e.state=Approval711Store.APPROVED;store.put(e);
+                        int sub=c.getSharedPreferences("hashem_ui",Context.MODE_PRIVATE).getInt(SimPreferenceKey.forAddress(e.peer),-1);
+                        boolean started=SmsSending.sendSmsInBackground(c,new Db(c),e.peer,e.body,"APPROVAL_711",17000,18000,sub,true);
+                        e.state=started?Approval711Store.SENT:Approval711Store.FAILED;store.put(e);
+                    }else{e.state=Approval711Store.REJECTED;store.put(e);}
+                    c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+                }
+            }
+        }catch(Exception ex){Log.e(TAG,"*711 protocol failed",ex);}
+        return true;
+    }
+    static boolean request(Context c,String peer,String body){
+        if(!SponsorGrant.validRecipient(peer)||body==null||body.trim().isEmpty()||body.length()>1200)return false;
+        Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=new Approval711Store.Entry();
+        e.role=Approval711Store.OUT;e.id=SponsorProtocol.newToken(8);e.token=SponsorProtocol.newToken(12);e.peer=peer.trim();e.body=body.trim();e.state=Approval711Store.PENDING;e.created=System.currentTimeMillis();store.put(e);
+        send(c,e.peer,Approval711Protocol.request(e.id,e.token,e.body));return true;
+    }
+    static void decide(Context c,String id,boolean approved){
+        Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=store.find(Approval711Store.IN,id,null);
+        if(e==null||!Approval711Store.PENDING.equals(e.state))return;
+        e.state=approved?Approval711Store.APPROVED:Approval711Store.REJECTED;store.put(e);
+        send(c,e.peer,Approval711Protocol.result(e.id,e.token,approved));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+    }
+    private static void send(Context c,String to,String body){
+        try{SmsManager sm=SmsManager.getDefault();ArrayList<String> parts=sm.divideMessage(body);sm.sendMultipartTextMessage(to,null,parts,null,null);}
+        catch(Exception e){Log.e(TAG,"Unable to send *711 control SMS",e);}
+    }
+    private static void notifyApproval(Context c,Approval711Store.Entry e){
+        try{
+            NotificationHelper.createChannel(c);
+            Intent open=new Intent(c,Approval711Activity.class).putExtra("request_id",e.id);
+            PendingIntent pi=PendingIntent.getActivity(c,8100+Math.abs(e.id.hashCode()%100000),open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b=new Notification.Builder(c,NotificationHelper.CHANNEL_ID);
+            b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("طلب موافقة على رسالة")
+                    .setContentText(e.peer+" يريد إرسال رسالة إليك").setContentIntent(pi).setAutoCancel(true);
+            android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class);
+            if(nm!=null)nm.notify(8100+Math.abs(e.id.hashCode()%100000),b.build());
+        }catch(Exception ex){Log.e(TAG,"Unable to show *711 notification",ex);}
+    }
+}
