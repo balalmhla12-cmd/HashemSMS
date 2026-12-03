@@ -210,6 +210,24 @@ final class SponsorService {
         } catch (Exception e) { Log.e(TAG, "Unable to notify per-message sponsor request", e); }
     }
 
+
+    static void expirePending(Context c) {
+        SponsorStore store = new SponsorStore(c);
+        long now = System.currentTimeMillis();
+        for (SponsorStore.Entry e : store.all()) {
+            if (!SponsorStore.PENDING.equals(e.state) || e.expiry <= 0 || now < e.expiry) continue;
+            if (SponsorStore.MESSAGE_IN.equals(e.role)) {
+                e.state = SponsorStore.REJECTED;
+                store.put(e);
+                sendControl(c, e.peer, SponsorProtocol.messageDecision(e.id, false));
+            } else if (SponsorStore.MESSAGE_OUT.equals(e.role)) {
+                e.state = "expired";
+                store.put(e);
+                if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "انتهت مهلة موافقة الراعي");
+            }
+        }
+    }
+
     /** Intercepts the *711 prefix in the ordinary conversation composer. */
     static boolean requestOnAccount(Context c, String recipient, String rawBody, long localMessageId) {
         if (rawBody == null || !rawBody.trim().startsWith("*711")) return false;
