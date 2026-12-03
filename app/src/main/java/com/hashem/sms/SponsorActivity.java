@@ -93,6 +93,10 @@ public class SponsorActivity extends Activity {
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
+            if (SponsorStore.MESSAGE_OUT.equals(e.role)) addOutgoingMessageCard(e);
+        }
+        for (int i = all.size() - 1; i >= 0; i--) {
+            SponsorStore.Entry e = all.get(i);
             if (SponsorStore.OUT.equals(e.role)) addOutgoingCard(e, now);
         }
     }
@@ -181,6 +185,21 @@ public class SponsorActivity extends Activity {
         Button stop = button(getString(R.string.sponsor_revoke));
         stop.setOnClickListener(v -> { SponsorService.revoke(this, e.id); render(); });
         card.addView(stop);
+        content.addView(card);
+    }
+
+
+    private void addOutgoingMessageCard(SponsorStore.Entry e) {
+        LinearLayout card = card();
+        String status;
+        if (SponsorStore.PENDING.equals(e.state)) status = "بانتظار موافقة " + e.peer;
+        else if (SponsorStore.REJECTED.equals(e.state)) status = "رفض " + e.peer + " الطلب";
+        else if ("sent".equals(e.state)) status = "تم الإرسال على حساب " + e.peer;
+        else if ("failed".equals(e.state)) status = "تعذّر الإرسال من هاتف " + e.peer;
+        else status = "وافق " + e.peer + "؛ جارٍ الإرسال";
+        card.addView(txt(status, 16));
+        card.addView(txt("إلى: " + e.recipient, 14));
+        card.addView(note(e.body));
         content.addView(card);
     }
 
