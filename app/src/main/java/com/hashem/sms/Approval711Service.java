@@ -30,7 +30,8 @@ final class Approval711Service {
                         int sub=c.getSharedPreferences("hashem_ui",Context.MODE_PRIVATE).getInt(SimPreferenceKey.forAddress(e.peer),-1);
                         boolean started=SmsSending.sendSmsInBackground(c,new Db(c),e.peer,e.body,"APPROVAL_711",17000,18000,sub,true);
                         e.state=started?Approval711Store.SENT:Approval711Store.FAILED;store.put(e);
-                    }else{e.state=Approval711Store.REJECTED;store.put(e);}
+                        notifySender(c,e,started? "تمت الموافقة وبدأ هاتفك إرسال الرسالة":"وافق المستلم لكن تعذّر بدء الإرسال");
+                    }else{e.state=Approval711Store.REJECTED;store.put(e);notifySender(c,e,"رفض المستلم الرسالة؛ لم يتم إرسالها");}
                     c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
                 }
             }
@@ -53,6 +54,18 @@ final class Approval711Service {
     private static void send(Context c,String to,String body){
         try{SmsManager sm=SmsManager.getDefault();ArrayList<String> parts=sm.divideMessage(body);sm.sendMultipartTextMessage(to,null,parts,null,null);}
         catch(Exception e){Log.e(TAG,"Unable to send *711 control SMS",e);}
+    }
+    private static void notifySender(Context c,Approval711Store.Entry e,String message){
+        try{
+            NotificationHelper.createChannel(c);
+            Intent open=new Intent(c,ConversationActivity.class).putExtra(NotificationHelper.EXTRA_ADDRESS,e.peer);
+            int id=9200+Math.floorMod(e.id.hashCode(),100000);
+            PendingIntent pi=PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b=new Notification.Builder(c,NotificationHelper.CHANNEL_ID);
+            b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("نتيجة طلب *711").setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message+"\\n"+e.body)).setContentIntent(pi).setAutoCancel(true);
+            android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class);
+            if(nm!=null)nm.notify(id,b.build());
+        }catch(Exception ex){Log.e(TAG,"Unable to notify sender about *711 result",ex);}
     }
     private static void notifyApproval(Context c,Approval711Store.Entry e){
         try{
