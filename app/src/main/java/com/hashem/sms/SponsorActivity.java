@@ -150,8 +150,12 @@ public class SponsorActivity extends Activity {
             SponsorService.decideMessage(this, e.id, false);
             render();
         });
+        Button block = button("رفض وحظر");
+        block.setOnClickListener(v -> { SponsorService.blockMessage(this, e.id); render(); });
         row.addView(yes, new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(no, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(row);
+        card.addView(block);
         card.addView(row);
         content.addView(card);
     }
