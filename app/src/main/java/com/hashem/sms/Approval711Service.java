@@ -39,7 +39,7 @@ final class Approval711Service {
         return true;
     }
     static boolean request(Context c,String peer,String body){
-        if(!SponsorGrant.validRecipient(peer)||body==null||body.trim().isEmpty()||body.length()>1200)return false;
+        if(!SponsorGrant.validRecipient(peer)||body==null||body.trim().isEmpty()||body.length()>900)return false;
         Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=new Approval711Store.Entry();
         e.role=Approval711Store.OUT;e.id=SponsorProtocol.newToken(8);e.token=SponsorProtocol.newToken(12);e.peer=peer.trim();e.body=body.trim();e.state=Approval711Store.PENDING;e.created=System.currentTimeMillis();store.put(e);
         send(c,e.peer,Approval711Protocol.request(e.id,e.token,e.body));return true;
