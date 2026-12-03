@@ -123,16 +123,26 @@ final class SponsorService {
     private static void onMessageDecision(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
         if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
-        e.state = SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? SponsorStore.ACTIVE : SponsorStore.REJECTED;
+        boolean accepted = SponsorProtocol.MESSAGE_ACCEPT.equals(m.type);
+        e.state = accepted ? SponsorStore.ACTIVE : SponsorStore.REJECTED;
         store.put(e);
+        if (accepted) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null) { grant.used++; store.put(grant); }
+        }
         if (e.localMessageId > 0) new Db(c).status(e.localMessageId, SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? "وافق الراعي؛ جارٍ الإرسال" : "رفض الراعي");
     }
 
     private static void onMessageResult(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
         if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
-        e.state = "1".equals(m.args[1]) ? "sent" : "failed";
+        boolean success = "1".equals(m.args[1]);
+        e.state = success ? "sent" : "failed";
         store.put(e);
+        if (!success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null && grant.used > 0) { grant.used--; store.put(grant); }
+        }
         if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "sent".equals(e.state) ? "تم الإرسال على حساب الراعي" : "لم يتم الإرسال من هاتف الراعي");
     }
 
