@@ -25,7 +25,7 @@ public class Approval711Activity extends Activity {
         LinearLayout actions=new LinearLayout(this);Button yes=new Button(this);yes.setText("موافقة");Button no=new Button(this);no.setText("رفض");
         yes.setOnClickListener(v->finishDecision(true));no.setOnClickListener(v->finishDecision(false));
         actions.addView(yes,new LinearLayout.LayoutParams(0,-2,1));actions.addView(no,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
-        if(e==null||!Approval711Store.PENDING.equals(e.state)){yes.setEnabled(false);no.setEnabled(false);}
+        if(e==null||!Approval711Store.PENDING.equals(e.state)||System.currentTimeMillis()-e.created>86400000L){yes.setEnabled(false);no.setEnabled(false);if(e!=null&&Approval711Store.PENDING.equals(e.state))details.append(" (انتهت صلاحية الطلب)");}
         setContentView(root);
     }
     private void finishDecision(boolean yes){
