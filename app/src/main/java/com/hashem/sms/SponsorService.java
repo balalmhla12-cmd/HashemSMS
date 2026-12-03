@@ -25,7 +25,7 @@ final class SponsorService {
                 case SponsorProtocol.ACC: onAccepted(store, address, m, now); break;
                 case SponsorProtocol.REJ: setOutState(store, address, m.args[0], SponsorStore.REJECTED); break;
                 case SponsorProtocol.REV: setOutState(store, address, m.args[0], SponsorStore.REVOKED); break;
-                case SponsorProtocol.SEND: onRelay(context, store, address, m, now); break;
+                case SponsorProtocol.SEND: sendControl(context, address, SponsorProtocol.result(m.args[0], false, 0)); break;
                 case SponsorProtocol.RES: onResult(store, address, m); break;
                 case SponsorProtocol.MESSAGE_REQUEST: onMessageRequest(context, store, address, m, now); break;
                 case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(context, store, address, m); break;
@@ -139,8 +139,13 @@ final class SponsorService {
     static void decideMessage(Context c, String requestId, boolean approve) {
         SponsorStore store = new SponsorStore(c);
         SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
-        if (request == null || !SponsorStore.PENDING.equals(request.state)
-                || System.currentTimeMillis() >= request.expiry) return;
+        if (request == null || !SponsorStore.PENDING.equals(request.state)) return;
+        if (System.currentTimeMillis() >= request.expiry) {
+            request.state = SponsorStore.REJECTED; store.put(request);
+            sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return;
+        }
         if (!approve) {
             request.state = SponsorStore.REJECTED; store.put(request);
             sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
@@ -303,12 +308,20 @@ final class SponsorService {
     /** Requester side: relay one message through the sponsor's account. */
     static boolean relay(Context c, String id, String recipient, String body) {
         SponsorStore store = new SponsorStore(c);
-        SponsorStore.Entry e = store.find(SponsorStore.OUT, id, null);
+        SponsorStore.Entry grant = store.find(SponsorStore.OUT, id, null);
         long now = System.currentTimeMillis();
-        if (e == null || !e.isActive(now) || !SponsorGrant.validRecipient(recipient) || body == null || body.trim().isEmpty()) return false;
-        e.used++;
-        store.put(e);
-        sendControl(c, e.peer, SponsorProtocol.send(e.id, e.secret, recipient.trim(), body.trim()));
+        if (grant == null || !grant.isActive(now) || !SponsorGrant.validRecipient(recipient)
+                || body == null || body.trim().isEmpty()) return false;
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.MESSAGE_OUT; request.id = SponsorProtocol.newToken(8);
+        request.peer = grant.peer; request.grantId = grant.id; request.secret = grant.secret;
+        request.recipient = recipient.trim(); request.body = body.trim();
+        request.state = SponsorStore.PENDING; request.created = now;
+        request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
+        store.put(request);
+        sendControl(c, request.peer, SponsorProtocol.messageRequest(request.id, grant.id, grant.secret,
+                request.recipient, request.body));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
         return true;
     }
 }
