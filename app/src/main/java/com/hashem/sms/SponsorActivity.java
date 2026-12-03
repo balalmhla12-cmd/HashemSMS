@@ -74,6 +74,7 @@ public class SponsorActivity extends Activity {
 
     private void render() {
         content.removeAllViews();
+        SponsorService.expirePending(this);
         long now = System.currentTimeMillis();
         SponsorStore store = new SponsorStore(this);
         java.util.ArrayList<SponsorStore.Entry> all = store.all();
@@ -196,6 +197,7 @@ public class SponsorActivity extends Activity {
         else if (SponsorStore.REJECTED.equals(e.state)) status = "رفض " + e.peer + " الطلب";
         else if ("sent".equals(e.state)) status = "تم الإرسال على حساب " + e.peer;
         else if ("failed".equals(e.state)) status = "تعذّر الإرسال من هاتف " + e.peer;
+        else if ("expired".equals(e.state)) status = "انتهت مهلة الموافقة بعد 24 ساعة";
         else status = "وافق " + e.peer + "؛ جارٍ الإرسال";
         card.addView(txt(status, 16));
         card.addView(txt("إلى: " + e.recipient, 14));
