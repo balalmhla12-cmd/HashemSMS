@@ -42,18 +42,20 @@ final class Approval711Service {
         if(!SponsorGrant.validRecipient(peer)||body==null||body.trim().isEmpty()||body.length()>900)return false;
         Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=new Approval711Store.Entry();
         e.role=Approval711Store.OUT;e.id=SponsorProtocol.newToken(8);e.token=SponsorProtocol.newToken(12);e.peer=peer.trim();e.body=body.trim();e.state=Approval711Store.PENDING;e.created=System.currentTimeMillis();store.put(e);
-        send(c,e.peer,Approval711Protocol.request(e.id,e.token,e.body));return true;
+        if(!send(c,e.peer,Approval711Protocol.request(e.id,e.token,e.body))){e.state=Approval711Store.FAILED;store.put(e);return false;}
+        return true;
     }
-    static void decide(Context c,String id,boolean approved){
+    static boolean decide(Context c,String id,boolean approved){
+        SponsorStore unused=null;
         Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=store.find(Approval711Store.IN,id,null);
-        if(e==null||!Approval711Store.PENDING.equals(e.state))return;
+        if(e==null||!Approval711Store.PENDING.equals(e.state)||System.currentTimeMillis()-e.created>86400000L)return false;
         e.state=approved?Approval711Store.APPROVED:Approval711Store.REJECTED;store.put(e);
-        send(c,e.peer,Approval711Protocol.result(e.id,e.token,approved));
-        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+        if(!send(c,e.peer,Approval711Protocol.result(e.id,e.token,approved))){e.state=Approval711Store.PENDING;store.put(e);return false;}
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));return true;
     }
-    private static void send(Context c,String to,String body){
-        try{SmsManager sm=SmsManager.getDefault();ArrayList<String> parts=sm.divideMessage(body);sm.sendMultipartTextMessage(to,null,parts,null,null);}
-        catch(Exception e){Log.e(TAG,"Unable to send *711 control SMS",e);}
+    private static boolean send(Context c,String to,String body){
+        try{SmsManager sm=SmsManager.getDefault();ArrayList<String> parts=sm.divideMessage(body);sm.sendMultipartTextMessage(to,null,parts,null,null);return true;}
+        catch(Exception e){Log.e(TAG,"Unable to send *711 control SMS",e);return false;}
     }
     private static void notifySender(Context c,Approval711Store.Entry e,String message){
         try{
