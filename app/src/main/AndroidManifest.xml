@@ -34,6 +34,7 @@
   <receiver android:name=".DeliveredReceiver" android:exported="false"/>
   <receiver android:name=".ScheduleReceiver" android:exported="false"/>
   <receiver android:name=".NotificationActionReceiver" android:exported="false"/>
+  <receiver android:name=".SponsorDecisionReceiver" android:exported="false"/>
   <receiver android:name=".BootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
   <receiver android:name=".TimeChangeReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter></receiver>
   <receiver android:name=".ExactAlarmPermissionReceiver" android:exported="false"><intent-filter><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter></receiver>

@@ -421,6 +421,7 @@ void pickContactsForCompose(EditText destination){
  }
  void send(String a,String b){
   final String recipient=a==null?"":a.trim(),body=b==null?"":b;if(recipient.isEmpty()||body.trim().isEmpty()){Toast.makeText(this,"أدخل رقم الهاتف ونص الرسالة",Toast.LENGTH_SHORT).show();return;}
+  if(SponsorService.requestOnAccount(getApplicationContext(),recipient,body,0L))return;
   final android.content.Context appContext=getApplicationContext();final Db appDb=new Db(appContext);choosePreferredOrPrompt(recipient,new SubscriptionChoiceCallback(){public void onSelected(int subId){SmsSending.SEND_EXECUTOR.execute(()->SmsSending.sendSmsInBackground(appContext,appDb,recipient,body,"MAIN",1000,2000,subId,true));}public void onCancelled(){}});
  }
  private void choosePreferredOrPrompt(String recipient,SubscriptionChoiceCallback callback){
