@@ -86,6 +86,10 @@ public class SponsorActivity extends Activity {
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
+            if (SponsorStore.BLOCKED.equals(e.role)) addBlockedPeerCard(e);
+        }
+        for (int i = all.size() - 1; i >= 0; i--) {
+            SponsorStore.Entry e = all.get(i);
             if (SponsorStore.IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) addIncomingCard(e);
         }
         for (int i = all.size() - 1; i >= 0; i--) {
@@ -129,6 +133,19 @@ public class SponsorActivity extends Activity {
         content.addView(card);
     }
 
+
+
+    private void addBlockedPeerCard(SponsorStore.Entry e) {
+        LinearLayout card = card();
+        card.addView(txt("محظور: " + e.peer, 15));
+        Button unblock = button("إلغاء الحظر");
+        unblock.setOnClickListener(v -> {
+            new SponsorStore(this).remove(SponsorStore.BLOCKED, e.id);
+            render();
+        });
+        card.addView(unblock);
+        content.addView(card);
+    }
 
     private void addMessageRequestCard(SponsorStore.Entry e) {
         LinearLayout card = card();
