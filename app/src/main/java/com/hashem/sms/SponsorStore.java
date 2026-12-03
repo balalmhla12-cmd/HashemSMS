@@ -16,7 +16,7 @@ final class SponsorStore {
 
     static final class Entry {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
-        int limit, used; long expiry, created;
+        int limit, used; long expiry, created, localMessageId;
         SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && used < limit; }
     }
@@ -35,7 +35,7 @@ final class SponsorStore {
                 e.state = o.optString("state"); e.secret = o.optString("secret");
                 e.grantId = o.optString("grantId"); e.recipient = o.optString("recipient"); e.body = o.optString("body");
                 e.limit = o.optInt("limit"); e.used = o.optInt("used");
-                e.expiry = o.optLong("expiry"); e.created = o.optLong("created");
+                e.expiry = o.optLong("expiry"); e.created = o.optLong("created"); e.localMessageId = o.optLong("localMessageId");
                 out.add(e);
             }
         } catch (JSONException ignored) { }
@@ -50,7 +50,7 @@ final class SponsorStore {
                 JSONObject o = new JSONObject();
                 o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
                         .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body).put("limit", e.limit).put("used", e.used)
-                        .put("expiry", e.expiry).put("created", e.created);
+                        .put("expiry", e.expiry).put("created", e.created).put("localMessageId", e.localMessageId);
                 a.put(o);
             }
         } catch (JSONException ignored) { }
