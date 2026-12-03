@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 /** Persists sponsor/requester entries in SharedPreferences (no database schema change). */
 final class SponsorStore {
-    static final String IN = "in", OUT = "out", MESSAGE_IN = "message_in", MESSAGE_OUT = "message_out";
+    static final String IN = "in", OUT = "out", MESSAGE_IN = "message_in", MESSAGE_OUT = "message_out", BLOCKED = "blocked";
     static final String PENDING = "pending", ACTIVE = "active", REJECTED = "rejected", REVOKED = "revoked";
     private static final String PREFS = "hashem_sponsor", KEY = "entries";
     private static final int MAX_ENTRIES = 200;
@@ -87,6 +87,17 @@ final class SponsorStore {
             if (IN.equals(e.role) && SponsorGrant.samePhone(e.peer, peer) && now - e.created < SponsorProtocol.MAX_DURATION_MS) n++;
         }
         return n;
+    }
+
+    synchronized boolean isBlocked(String peer) {
+        for (Entry e : all()) if (BLOCKED.equals(e.role) && SponsorGrant.samePhone(e.peer, peer)) return true;
+        return false;
+    }
+
+    synchronized void blockPeer(String peer) {
+        if (peer == null || peer.trim().isEmpty() || isBlocked(peer)) return;
+        Entry e = new Entry(); e.role = BLOCKED; e.id = SponsorProtocol.newToken(8);
+        e.peer = peer.trim(); e.state = REVOKED; e.created = System.currentTimeMillis(); put(e);
     }
 
     synchronized int pendingIncomingCount() {
