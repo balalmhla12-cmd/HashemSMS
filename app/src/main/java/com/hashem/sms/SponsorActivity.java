@@ -81,6 +81,10 @@ public class SponsorActivity extends Activity {
         addRequestCard();
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
+            if (SponsorStore.MESSAGE_IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) addMessageRequestCard(e);
+        }
+        for (int i = all.size() - 1; i >= 0; i--) {
+            SponsorStore.Entry e = all.get(i);
             if (SponsorStore.IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) addIncomingCard(e);
         }
         for (int i = all.size() - 1; i >= 0; i--) {
@@ -117,6 +121,33 @@ public class SponsorActivity extends Activity {
             render();
         });
         card.addView(send);
+        content.addView(card);
+    }
+
+
+    private void addMessageRequestCard(SponsorStore.Entry e) {
+        LinearLayout card = card();
+        card.addView(txt("طلب موافقة على رسالة واحدة", 17));
+        card.addView(txt("من: " + e.peer, 14));
+        card.addView(txt("إلى: " + e.recipient, 14));
+        TextView body = txt(e.body, 16);
+        body.setPadding(0, dp(8), 0, dp(8));
+        card.addView(body);
+        card.addView(note("لن تُرسل الرسالة إلا من شريحتك وبعد موافقتك. هذا الطلب صالح لمدة 24 ساعة."));
+        LinearLayout row = new LinearLayout(this);
+        Button yes = button("موافقة وإرسال");
+        yes.setOnClickListener(v -> {
+            SponsorService.decideMessage(this, e.id, true);
+            render();
+        });
+        Button no = button("رفض");
+        no.setOnClickListener(v -> {
+            SponsorService.decideMessage(this, e.id, false);
+            render();
+        });
+        row.addView(yes, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(no, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(row);
         content.addView(card);
     }
 
