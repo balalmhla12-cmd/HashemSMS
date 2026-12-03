@@ -59,11 +59,11 @@ final class Approval711Service {
     private static void notifySender(Context c,Approval711Store.Entry e,String message){
         try{
             NotificationHelper.createChannel(c);
-            Intent open=new Intent(c,ConversationActivity.class).putExtra(NotificationHelper.EXTRA_ADDRESS,e.peer);
+            Intent open=new Intent(c,ConversationActivity.class).putExtra("address",e.peer);
             int id=9200+Math.floorMod(e.id.hashCode(),100000);
             PendingIntent pi=PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b=new Notification.Builder(c,NotificationHelper.CHANNEL_ID);
-            b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("نتيجة طلب *711").setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message+"\\n"+e.body)).setContentIntent(pi).setAutoCancel(true);
+            b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("نتيجة طلب *711").setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message+"\n"+e.body)).setContentIntent(pi).setAutoCancel(true);
             android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class);
             if(nm!=null)nm.notify(id,b.build());
         }catch(Exception ex){Log.e(TAG,"Unable to notify sender about *711 result",ex);}
