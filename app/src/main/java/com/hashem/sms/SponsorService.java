@@ -29,7 +29,7 @@ final class SponsorService {
                 case SponsorProtocol.RES: onResult(store, address, m); break;
                 case SponsorProtocol.MESSAGE_REQUEST: onMessageRequest(context, store, address, m, now); break;
                 case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(context, store, address, m); break;
-                case SponsorProtocol.MESSAGE_RESULT: onMessageResult(store, address, m); break;
+                case SponsorProtocol.MESSAGE_RESULT: onMessageResult(context, store, address, m); break;
                 default: return false;
             }
         } catch (Exception e) {
@@ -128,7 +128,7 @@ final class SponsorService {
         if (e.localMessageId > 0) new Db(c).status(e.localMessageId, SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? "وافق الراعي؛ جارٍ الإرسال" : "رفض الراعي");
     }
 
-    private static void onMessageResult(SponsorStore store, String from, SponsorProtocol.Msg m) {
+    private static void onMessageResult(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
         if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
         e.state = "1".equals(m.args[1]) ? "sent" : "failed";
