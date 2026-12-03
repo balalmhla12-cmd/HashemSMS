@@ -29,7 +29,7 @@ public class Approval711Activity extends Activity {
         setContentView(root);
     }
     private void finishDecision(boolean yes){
-        Approval711Service.decide(this,requestId,yes);
+        boolean sent=Approval711Service.decide(this,requestId,yes);if(!sent){Toast.makeText(this,"تعذّر إرسال الرد أو انتهت صلاحية الطلب؛ حاول مجدداً.",Toast.LENGTH_LONG).show();return;}
         Toast.makeText(this,yes?"تم إرسال الموافقة إلى أحمد":"تم إرسال الرفض إلى أحمد",Toast.LENGTH_SHORT).show();finish();
     }
     private int dp(int n){return UiResources.dp(this,n);}
