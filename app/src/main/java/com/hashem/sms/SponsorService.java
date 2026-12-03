@@ -97,6 +97,7 @@ final class SponsorService {
 
     private static void onMessageRequest(Context c, SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
         if (store.find(SponsorStore.MESSAGE_IN, m.args[0], from) != null) return;
+        if (store.isBlocked(from)) { sendControl(c, from, SponsorProtocol.messageDecision(m.args[0], false)); return; }
         SponsorStore.Entry grant = store.find(SponsorStore.IN, m.args[1], from);
         if (grant == null || !grant.isActive(now) || !grant.secret.equals(m.args[2])
                 || !SponsorGrant.validRecipient(m.args[3]) || m.args[4].trim().isEmpty()
@@ -193,6 +194,16 @@ final class SponsorService {
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
     }
 
+    static void blockMessage(Context c, String requestId) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
+        if (request == null || !SponsorStore.PENDING.equals(request.state)) return;
+        request.state = SponsorStore.REJECTED; store.put(request);
+        store.blockPeer(request.peer);
+        sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+    }
+
     private static void notifyMessageRequest(Context c, SponsorStore.Entry request) {
         try {
             NotificationHelper.createChannel(c);
@@ -214,7 +225,7 @@ final class SponsorService {
                             + request.recipient + "\nالرسالة: " + request.body))
                     .setContentIntent(content).setAutoCancel(true)
                     .addAction(new Notification.Action.Builder(0, "موافقة", approve).build())
-                    .addAction(new Notification.Action.Builder(0, "رفض", reject).build());
+                    .addAction(new Notification.Action.Builder(0, "رفض", reject).build())\n                    .addAction(new Notification.Action.Builder(0, "رفض وحظر", blockPi).build());
             android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
             if (nm != null) nm.notify(7100 + (request.id.hashCode() & 0x7fff), b.build());
         } catch (Exception e) { Log.e(TAG, "Unable to notify per-message sponsor request", e); }
