@@ -2,7 +2,7 @@ name: Build HashemSMS APK
 
 on:
   push:
-    branches: [main, phase1-ui]
+    branches: [main, phase1-ui, feature/per-message-sponsor-approval]
   pull_request:
     branches: [main]
   workflow_dispatch:
