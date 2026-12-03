@@ -46,7 +46,6 @@ final class Approval711Service {
         return true;
     }
     static boolean decide(Context c,String id,boolean approved){
-        SponsorStore unused=null;
         Approval711Store store=new Approval711Store(c);Approval711Store.Entry e=store.find(Approval711Store.IN,id,null);
         if(e==null||!Approval711Store.PENDING.equals(e.state)||System.currentTimeMillis()-e.created>86400000L)return false;
         e.state=approved?Approval711Store.APPROVED:Approval711Store.REJECTED;store.put(e);
