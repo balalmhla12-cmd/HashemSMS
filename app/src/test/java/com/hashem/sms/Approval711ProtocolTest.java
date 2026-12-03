@@ -29,6 +29,8 @@ public class Approval711ProtocolTest {
         assertNotNull(rejected);
         assertEquals("A", approved.payload);
         assertEquals("R", rejected.payload);
+        assertEquals("AB12CD34", approved.id);
+        assertEquals("ABCDEFGH2345", rejected.token);
     }
 
     @Test public void malformedPacketsAreIgnored() {
