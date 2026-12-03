@@ -9,13 +9,13 @@ import org.json.JSONObject;
 
 /** Persists sponsor/requester entries in SharedPreferences (no database schema change). */
 final class SponsorStore {
-    static final String IN = "in", OUT = "out";
+    static final String IN = "in", OUT = "out", MESSAGE_IN = "message_in", MESSAGE_OUT = "message_out";
     static final String PENDING = "pending", ACTIVE = "active", REJECTED = "rejected", REVOKED = "revoked";
     private static final String PREFS = "hashem_sponsor", KEY = "entries";
     private static final int MAX_ENTRIES = 200;
 
     static final class Entry {
-        String role, id, peer, state, secret = "";
+        String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
         int limit, used; long expiry, created;
         SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && used < limit; }
@@ -33,6 +33,7 @@ final class SponsorStore {
                 Entry e = new Entry();
                 e.role = o.optString("role"); e.id = o.optString("id"); e.peer = o.optString("peer");
                 e.state = o.optString("state"); e.secret = o.optString("secret");
+                e.grantId = o.optString("grantId"); e.recipient = o.optString("recipient"); e.body = o.optString("body");
                 e.limit = o.optInt("limit"); e.used = o.optInt("used");
                 e.expiry = o.optLong("expiry"); e.created = o.optLong("created");
                 out.add(e);
@@ -48,7 +49,7 @@ final class SponsorStore {
             for (Entry e : list) {
                 JSONObject o = new JSONObject();
                 o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
-                        .put("secret", e.secret).put("limit", e.limit).put("used", e.used)
+                        .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body).put("limit", e.limit).put("used", e.used)
                         .put("expiry", e.expiry).put("created", e.created);
                 a.put(o);
             }
