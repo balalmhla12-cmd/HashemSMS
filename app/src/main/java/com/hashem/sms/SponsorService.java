@@ -222,6 +222,10 @@ final class SponsorService {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             PendingIntent reject = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x52, no,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Intent blocked = new Intent(c, SponsorDecisionReceiver.class).setAction(SponsorDecisionReceiver.ACTION_BLOCK)
+                    .putExtra("requestId", request.id);
+            PendingIntent blockPi = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x63, blocked,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = new Notification.Builder(c, NotificationHelper.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("طلب إرسال على حسابك")
                     .setContentText(request.peer + " ← " + request.recipient + " · " + request.body)
