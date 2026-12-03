@@ -28,7 +28,7 @@ final class SponsorService {
                 case SponsorProtocol.SEND: onRelay(context, store, address, m, now); break;
                 case SponsorProtocol.RES: onResult(store, address, m); break;
                 case SponsorProtocol.MESSAGE_REQUEST: onMessageRequest(context, store, address, m, now); break;
-                case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(store, address, m); break;
+                case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(context, store, address, m); break;
                 case SponsorProtocol.MESSAGE_RESULT: onMessageResult(store, address, m); break;
                 default: return false;
             }
@@ -120,11 +120,12 @@ final class SponsorService {
         notifyMessageRequest(c, request);
     }
 
-    private static void onMessageDecision(SponsorStore store, String from, SponsorProtocol.Msg m) {
+    private static void onMessageDecision(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
         if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
         e.state = SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? SponsorStore.ACTIVE : SponsorStore.REJECTED;
         store.put(e);
+        if (e.localMessageId > 0) new Db(c).status(e.localMessageId, SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? "وافق الراعي؛ جارٍ الإرسال" : "رفض الراعي");
     }
 
     private static void onMessageResult(SponsorStore store, String from, SponsorProtocol.Msg m) {
@@ -132,6 +133,7 @@ final class SponsorService {
         if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
         e.state = "1".equals(m.args[1]) ? "sent" : "failed";
         store.put(e);
+        if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "sent".equals(e.state) ? "تم الإرسال على حساب الراعي" : "لم يتم الإرسال من هاتف الراعي");
     }
 
     static void decideMessage(Context c, String requestId, boolean approve) {
@@ -168,6 +170,10 @@ final class SponsorService {
         SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
         if (request == null || !"sending".equals(request.state)) return;
         request.state = success ? "sent" : "failed"; store.put(request);
+        if (!success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.IN, request.grantId, request.peer);
+            if (grant != null && grant.used > 0) { grant.used--; store.put(grant); }
+        }
         sendControl(c, request.peer, SponsorProtocol.messageResult(request.id, success));
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
     }
@@ -221,6 +227,8 @@ final class SponsorService {
         request.peer = grant.peer; request.grantId = grant.id; request.secret = grant.secret;
         request.recipient = recipient.trim(); request.body = body; request.state = SponsorStore.PENDING;
         request.created = now; request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
+        if (localMessageId > 0) request.localMessageId = localMessageId;
+        else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة الراعي");
         store.put(request);
         sendControl(c, grant.peer, SponsorProtocol.messageRequest(request.id, grant.id, grant.secret,
                 request.recipient, body));
