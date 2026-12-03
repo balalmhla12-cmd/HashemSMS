@@ -136,11 +136,15 @@ final class SponsorService {
 
     private static void onMessageResult(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
-        if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
+        if (e == null || (!SponsorStore.ACTIVE.equals(e.state) && !SponsorStore.PENDING.equals(e.state))) return;
+        boolean wasPending = SponsorStore.PENDING.equals(e.state);
         boolean success = "1".equals(m.args[1]);
         e.state = success ? "sent" : "failed";
         store.put(e);
-        if (!success) {
+        if (wasPending && success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null) { grant.used++; store.put(grant); }
+        } else if (!wasPending && !success) {
             SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
             if (grant != null && grant.used > 0) { grant.used--; store.put(grant); }
         }
