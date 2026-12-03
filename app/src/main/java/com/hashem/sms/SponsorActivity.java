@@ -156,7 +156,6 @@ public class SponsorActivity extends Activity {
         row.addView(no, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(row);
         card.addView(block);
-        card.addView(row);
         content.addView(card);
     }
 
