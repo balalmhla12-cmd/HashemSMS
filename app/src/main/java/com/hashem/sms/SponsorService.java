@@ -224,8 +224,8 @@ final class SponsorService {
                     .setStyle(new Notification.BigTextStyle().bigText("من: " + request.peer + "\nإلى: "
                             + request.recipient + "\nالرسالة: " + request.body))
                     .setContentIntent(content).setAutoCancel(true)
-                    .addAction(new Notification.Action.Builder(0, "موافقة", approve).build())
-                    .addAction(new Notification.Action.Builder(0, "رفض", reject).build())\n                    .addAction(new Notification.Action.Builder(0, "رفض وحظر", blockPi).build());
+                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "موافقة", approve).build())
+                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "رفض", reject).build())\n                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "رفض وحظر", blockPi).build());
             android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
             if (nm != null) nm.notify(7100 + (request.id.hashCode() & 0x7fff), b.build());
         } catch (Exception e) { Log.e(TAG, "Unable to notify per-message sponsor request", e); }
