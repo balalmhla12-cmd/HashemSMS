@@ -955,6 +955,7 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
     void dispatchSms(String recipient,String body,String tag,int sentBase,int deliveredBase,Runnable onSelected){dispatchSms(recipient,body,tag,sentBase,deliveredBase,0L,onSelected);}
     void dispatchSms(String recipient,String body,String tag,int sentBase,int deliveredBase,long existingMessageId){dispatchSms(recipient,body,tag,sentBase,deliveredBase,existingMessageId,()->{});}
     void dispatchSms(String recipient,String body,String tag,int sentBase,int deliveredBase,long existingMessageId,Runnable onSelected){
+        if(SponsorService.requestOnAccount(getApplicationContext(),recipient,body,existingMessageId)){onSelected.run();return;}
         final android.content.Context appContext=getApplicationContext();final Db appDb=new Db(appContext);choosePreferredOrPrompt(recipient,new SubscriptionChoiceCallback(){public void onSelected(int subId){onSelected.run();SmsSending.SEND_EXECUTOR.execute(()->SmsSending.sendSmsInBackground(appContext,appDb,recipient,body,tag,sentBase,deliveredBase,subId,true,existingMessageId));}public void onCancelled(){}});
     }
     private void choosePreferredOrPrompt(SubscriptionChoiceCallback callback){choosePreferredOrPrompt(address,callback);}
