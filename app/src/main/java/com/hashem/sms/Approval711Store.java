@@ -59,23 +59,31 @@ final class Approval711Store {
         return null;
     }
 
+    synchronized boolean insertIfAbsent(Entry entry) {
+        if (!valid(entry)) throw new IllegalArgumentException("Invalid approval record");
+        pruneExpired();
+        return helper.getWritableDatabase().insertWithOnConflict(
+                "approval_requests", null, values(entry), SQLiteDatabase.CONFLICT_IGNORE) != -1;
+    }
+
     synchronized void put(Entry entry) {
-        if (entry == null || entry.role == null || entry.id == null || entry.token == null
-                || entry.peer == null || entry.body == null || entry.state == null || entry.created <= 0) {
-            throw new IllegalArgumentException("Invalid approval record");
-        }
+        if (!valid(entry)) throw new IllegalArgumentException("Invalid approval record");
         pruneExpired();
         helper.getWritableDatabase().insertWithOnConflict(
                 "approval_requests", null, values(entry), SQLiteDatabase.CONFLICT_REPLACE);
     }
 
-    synchronized boolean finishSending(String id, boolean success) {
-        if (id == null) return false;
+    synchronized boolean transitionState(String role, String id, String expected, String next) {
+        if (role == null || id == null || expected == null || next == null) return false;
         ContentValues values = new ContentValues();
-        values.put("state", success ? SENT : FAILED);
+        values.put("state", next);
         return helper.getWritableDatabase().update("approval_requests", values,
                 "role=? AND request_id=? AND state=?",
-                new String[]{OUT, id, SENDING}) == 1;
+                new String[]{role, id, expected}) == 1;
+    }
+
+    synchronized boolean finishSending(String id, boolean success) {
+        return transitionState(OUT, id, SENDING, success ? SENT : FAILED);
     }
 
     synchronized void close() { helper.close(); }
@@ -135,7 +143,7 @@ final class Approval711Store {
     }
 
     private static boolean valid(Entry e) {
-        return e.role != null && (IN.equals(e.role) || OUT.equals(e.role))
+        return e != null && e.role != null && (IN.equals(e.role) || OUT.equals(e.role))
                 && e.id != null && !e.id.isEmpty() && e.token != null && !e.token.isEmpty()
                 && e.peer != null && !e.peer.isEmpty() && e.body != null && e.state != null
                 && e.created > 0;
