@@ -21,40 +21,38 @@ final class Approval711Service {
         try {
             Approval711Store store = new Approval711Store(c);
             if (Approval711Protocol.REQUEST.equals(p.type)) {
-                if (store.find(Approval711Store.IN, p.id, from) == null) {
-                    Approval711Store.Entry e = new Approval711Store.Entry();
-                    e.role = Approval711Store.IN;
-                    e.id = p.id;
-                    e.token = p.token;
-                    e.peer = from;
-                    e.body = p.payload;
-                    e.state = Approval711Store.PENDING;
-                    e.created = System.currentTimeMillis();
-                    store.put(e);
-                    notifyApproval(c, e);
-                }
+                Approval711Store.Entry e = new Approval711Store.Entry();
+                e.role = Approval711Store.IN;
+                e.id = p.id;
+                e.token = p.token;
+                e.peer = from;
+                e.body = p.payload;
+                e.state = Approval711Store.PENDING;
+                e.created = System.currentTimeMillis();
+                if (store.insertIfAbsent(e)) notifyApproval(c, e);
             } else {
                 Approval711Store.Entry e = store.find(Approval711Store.OUT, p.id, from);
                 if (e != null && Approval711Store.PENDING.equals(e.state)
                         && e.token.equals(p.token) && !expired(e)) {
                     if ("A".equals(p.payload)) {
-                        e.state = Approval711Store.APPROVED;
-                        store.put(e);
-                        int sub = selectedSubscription(c, e.peer);
-                        boolean started = SmsSending.sendSmsInBackground(c, new Db(c), e.peer,
-                                e.body, "APPROVAL_711:" + e.id, 17000, 18000, sub, false);
-                        if (started) {
-                            e.state = Approval711Store.SENDING;
-                        } else {
-                            e.state = Approval711Store.FAILED;
+                        // Claim the request before starting SMS so duplicate replies cannot send twice.
+                        if (store.transitionState(Approval711Store.OUT, e.id,
+                                Approval711Store.PENDING, Approval711Store.SENDING)) {
+                            int sub = selectedSubscription(c, e.peer);
+                            boolean started = SmsSending.sendSmsInBackground(c, new Db(c), e.peer,
+                                    e.body, "APPROVAL_711:" + e.id, 17000, 18000, sub, false);
+                            if (!started) {
+                                store.transitionState(Approval711Store.OUT, e.id,
+                                        Approval711Store.SENDING, Approval711Store.FAILED);
+                            }
+                            Approval711Store.Entry current = store.find(Approval711Store.OUT, e.id, e.peer);
+                            if (current != null) notifySender(c, current, started
+                                    ? "وافق المستلم؛ يجري هاتفك إرسال الرسالة الآن"
+                                    : "وافق المستلم لكن تعذّر بدء إرسال الرسالة");
                         }
-                        store.put(e);
-                        notifySender(c, e, started
-                                ? "وافق المستلم؛ يجري هاتفك إرسال الرسالة الآن"
-                                : "وافق المستلم لكن تعذّر بدء إرسال الرسالة");
-                    } else {
+                    } else if (store.transitionState(Approval711Store.OUT, e.id,
+                            Approval711Store.PENDING, Approval711Store.REJECTED)) {
                         e.state = Approval711Store.REJECTED;
-                        store.put(e);
                         notifySender(c, e, "رفض المستلم الرسالة؛ لم يتم إرسالها");
                     }
                     c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED)
@@ -79,11 +77,11 @@ final class Approval711Service {
         e.body = body.trim();
         e.state = Approval711Store.PENDING;
         e.created = System.currentTimeMillis();
-        store.put(e);
+        if (!store.insertIfAbsent(e)) return false;
         if (!send(c, e.peer, Approval711Protocol.request(e.id, e.token, e.body),
                 selectedSubscription(c, e.peer))) {
-            e.state = Approval711Store.FAILED;
-            store.put(e);
+            store.transitionState(Approval711Store.OUT, e.id,
+                    Approval711Store.PENDING, Approval711Store.FAILED);
             return false;
         }
         return true;
@@ -93,16 +91,22 @@ final class Approval711Service {
         Approval711Store store = new Approval711Store(c);
         Approval711Store.Entry e = store.find(Approval711Store.IN, id, null);
         if (e == null || !Approval711Store.PENDING.equals(e.state) || expired(e)) return false;
-        e.state = approved ? Approval711Store.APPROVED : Approval711Store.REJECTED;
-        store.put(e);
+        String next = approved ? Approval711Store.APPROVED : Approval711Store.REJECTED;
+        if (!store.transitionState(Approval711Store.IN, id, Approval711Store.PENDING, next)) return false;
         if (!send(c, e.peer, Approval711Protocol.result(e.id, e.token, approved),
                 selectedSubscription(c, e.peer))) {
-            e.state = Approval711Store.PENDING;
-            store.put(e);
+            store.transitionState(Approval711Store.IN, id, next, Approval711Store.PENDING);
             return false;
         }
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
         return true;
+    }
+
+    static void notifyFinalSendResult(Context c, String requestId, boolean success) {
+        Approval711Store.Entry e = new Approval711Store(c).find(Approval711Store.OUT, requestId, null);
+        if (e != null) notifySender(c, e, success
+                ? "تم إرسال الرسالة بنجاح بعد الموافقة"
+                : "فشلت عملية إرسال الرسالة بعد الموافقة");
     }
 
     private static boolean expired(Approval711Store.Entry e) {
