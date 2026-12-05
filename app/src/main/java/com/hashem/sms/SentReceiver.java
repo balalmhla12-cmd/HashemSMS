@@ -62,6 +62,8 @@ public final class SentReceiver extends BroadcastReceiver {
             boolean updated = new Approval711Store(context).finishSending(requestId, finalSuccess);
             if (!updated) {
                 Log.w(TAG, "No active *711 sending record matched callback for request " + requestId);
+            } else {
+                Approval711Service.notifyFinalSendResult(context, requestId, finalSuccess);
             }
         }
 
