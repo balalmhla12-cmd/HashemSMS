@@ -2,7 +2,7 @@ name: Build HashemSMS APK
 
 on:
   push:
-    branches: [main, phase1-ui, work/hashemsms-integration]
+    branches: [main, phase1-ui, work/hashemsms-integration, integration/2026-12-05]
   pull_request:
     branches: [main]
   workflow_dispatch:
