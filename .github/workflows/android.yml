@@ -2,7 +2,7 @@ name: Build HashemSMS APK
 
 on:
   push:
-    branches: [main, phase1-ui, work/hashemsms-integration, integration/2026-12-05]
+    branches: [main, phase1-ui, work/hashemsms-integration, integration/2026-12-05, fix/approval711-reliability]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -68,19 +68,19 @@ jobs:
           test -s "$APK"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
-          printf '%s\n' "$BADGING" | grep -q "^package: name='com.hashem.sms'"
-          printf '%s\n' "$BADGING" | grep -q "versionCode='4'"
+          printf '%s\\n' "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          printf '%s\\n' "$BADGING" | grep -q "^package: name='com.hashem.sms'"
+          printf '%s\\n' "$BADGING" | grep -q "versionCode='4'"
           MIN_SDK="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest min-sdk "$APK")"
-          printf 'minSdkVersion=%s\n' "$MIN_SDK"
+          printf 'minSdkVersion=%s\\n' "$MIN_SDK"
           test "$MIN_SDK" = "26"
-          printf '%s\n' "$BADGING" | grep -q "^native-code:"
+          printf '%s\\n' "$BADGING" | grep -q "^native-code:"
       - name: Print APK SHA-256 and size
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           sha256sum "$APK"
-          stat --printf='APK_SIZE_BYTES=%s\n' "$APK"
+          stat --printf='APK_SIZE_BYTES=%s\\n' "$APK"
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -141,24 +141,24 @@ jobs:
               return counts, warning_ids, messages
           if not os.path.exists(baseline) or not os.path.exists(current):
               with open(summary, "a", encoding="utf-8") as out:
-                  out.write("## Android Lint\n\nتعذر حساب المقارنة لأن تقرير XML الأساسي أو الحالي غير موجود.\n")
+                  out.write("## Android Lint\\n\\nتعذر حساب المقارنة لأن تقرير XML الأساسي أو الحالي غير موجود.\\n")
               sys.exit(1)
           b, bk, bm = read(baseline); c, ck, cm = read(current)
           bw, be = b["warning"], b["error"] + b["fatal"]
           cw, ce = c["warning"], c["error"] + c["fatal"]
           with open(summary, "a", encoding="utf-8") as out:
-              out.write("## Android Lint — baseline comparison\n\n")
-              out.write(f"- Baseline commit: `a5854817b880921f486f39385d9480239b470acd`\n")
-              out.write(f"- Baseline warnings: **{bw}**; baseline errors/fatals: **{be}**\n")
-              out.write(f"- Current warnings: **{cw}**; current errors/fatals: **{ce}**\n")
-              out.write("- Maximum allowed current warnings: **14**\n")
-              out.write("- Top 3 baseline warning categories:\n")
+              out.write("## Android Lint — baseline comparison\\n\\n")
+              out.write(f"- Baseline commit: `a5854817b880921f486f39385d9480239b470acd`\\n")
+              out.write(f"- Baseline warnings: **{bw}**; baseline errors/fatals: **{be}**\\n")
+              out.write(f"- Current warnings: **{cw}**; current errors/fatals: **{ce}**\\n")
+              out.write("- Maximum allowed current warnings: **14**\\n")
+              out.write("- Top 3 baseline warning categories:\\n")
               for issue_id, count in bk.most_common(3):
-                  out.write(f"  - `{issue_id}` ({count}): {bm.get(issue_id, '')}\n")
+                  out.write(f"  - `{issue_id}` ({count}): {bm.get(issue_id, '')}\\n")
               if cw > 14 or cw > bw or ce > be:
-                  out.write("\n**FAIL:** lint exceeds the 14-warning cap or the baseline.\n")
+                  out.write("\\n**FAIL:** lint exceeds the 14-warning cap or the baseline.\\n")
               else:
-                  out.write("\n**PASS:** current warnings are <= 14 and warning/error counts do not exceed the baseline.\n")
+                  out.write("\\n**PASS:** current warnings are <= 14 and warning/error counts do not exceed the baseline.\\n")
           print(f"BASELINE_LINT_WARNINGS={bw} BASELINE_LINT_ERRORS={be}")
           print("BASELINE_LINT_WARNING_TYPES=" + ", ".join(f"{name}:{count}" for name, count in bk.most_common(3)))
           print(f"CURRENT_LINT_WARNINGS={cw} CURRENT_LINT_ERRORS={ce}")
