@@ -8,6 +8,7 @@ import android.util.Log;
 
 public final class SentReceiver extends BroadcastReceiver {
     private static final String TAG = "HashemSMSSentReceiver";
+    private static final String APPROVAL_TAG_PREFIX = "APPROVAL_711:";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -44,7 +45,7 @@ public final class SentReceiver extends BroadcastReceiver {
     }
 
     void process(Context context, long messageId, int partCount, int partIndex,
-                 int resultCode, String ignoredTag, String address) {
+                 int resultCode, String tag, String address) {
         boolean success = resultCode == Activity.RESULT_OK;
         SmsPartResultTracker.Result result = SmsPartResultTracker.record(
                 context, "sent", messageId, partIndex, partCount, success);
@@ -55,6 +56,14 @@ public final class SentReceiver extends BroadcastReceiver {
         applyFinalResult(context, db, messageId, finalSuccess);
         db.updateBulkRecipientStatus(messageId,
                 finalSuccess ? "تم الإرسال" : "لم يتم الإرسال");
+
+        if (tag != null && tag.startsWith(APPROVAL_TAG_PREFIX)) {
+            String requestId = tag.substring(APPROVAL_TAG_PREFIX.length());
+            boolean updated = new Approval711Store(context).finishSending(requestId, finalSuccess);
+            if (!updated) {
+                Log.w(TAG, "No active *711 sending record matched callback for request " + requestId);
+            }
+        }
 
         context.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED)
                 .setPackage(context.getPackageName()));
