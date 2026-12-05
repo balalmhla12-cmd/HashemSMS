@@ -75,6 +75,7 @@ public final class Approval711StoreTest {
 
     @Test public void migratesExistingSharedPreferencesWithoutLosingRecentRecords() {
         store.close();
+        context.deleteDatabase("sms_control.db");
         context.getSharedPreferences("hashem_711", Context.MODE_PRIVATE).edit()
                 .putString("items", "[{\"role\":\"out\",\"id\":\"AB12CD37\","
                         + "\"token\":\"ABCDEFGH2345\",\"peer\":\"+15551230002\","
