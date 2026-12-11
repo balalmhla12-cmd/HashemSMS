@@ -1,0 +1,368 @@
+package com.hashem.sms;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.telephony.SmsManager;
+import android.util.Log;
+import java.util.ArrayList;
+
+/** Handles "message on my account" protocol traffic and the actions taken from its screen. */
+final class SponsorService {
+    private static final String TAG = "HashemSMS";
+    private SponsorService() { }
+
+    /** Returns true when the incoming SMS was a protocol message and must not enter the inbox. */
+    static boolean handleIncoming(Context context, String address, String body) {
+        SponsorProtocol.Msg m = SponsorProtocol.parse(body);
+        if (m == null || address == null) return false;
+        try {
+            SponsorStore store = new SponsorStore(context);
+            long now = System.currentTimeMillis();
+            switch (m.type) {
+                case SponsorProtocol.REQ: onRequest(context, store, address, m, now); break;
+                case SponsorProtocol.ACC: onAccepted(store, address, m, now); break;
+                case SponsorProtocol.REJ: setOutState(store, address, m.args[0], SponsorStore.REJECTED); break;
+                case SponsorProtocol.REV: setOutState(store, address, m.args[0], SponsorStore.REVOKED); break;
+                case SponsorProtocol.SEND: sendControl(context, address, SponsorProtocol.result(m.args[0], false, 0)); break;
+                case SponsorProtocol.RES: onResult(store, address, m); break;
+                case SponsorProtocol.MESSAGE_REQUEST: onMessageRequest(context, store, address, m, now); break;
+                case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(context, store, address, m); break;
+                case SponsorProtocol.MESSAGE_RESULT: onMessageResult(context, store, address, m); break;
+                default: return false;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Sponsor protocol handling failed", e);
+        }
+        context.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(context.getPackageName()));
+        return true;
+    }
+
+    private static void onRequest(Context c, SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
+        if (store.find(SponsorStore.IN, m.args[0], null) != null) return;
+        if (store.incomingRequestsToday(from, now) >= SponsorProtocol.MAX_REQUESTS_PER_DAY) return;
+        int asked = 1;
+        try { asked = Integer.parseInt(m.args[1]); } catch (NumberFormatException ignored) { }
+        SponsorStore.Entry e = new SponsorStore.Entry();
+        e.role = SponsorStore.IN; e.id = m.args[0]; e.peer = from; e.state = SponsorStore.PENDING;
+        e.limit = SponsorGrant.clampLimit(asked); e.created = now;
+        store.put(e);
+        notifyRequest(c, from);
+    }
+
+    private static void onAccepted(SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
+        SponsorStore.Entry e = store.find(SponsorStore.OUT, m.args[0], from);
+        if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
+        try {
+            e.limit = SponsorGrant.clampLimit(Integer.parseInt(m.args[1]));
+            e.expiry = Math.min(Long.parseLong(m.args[2]), now + SponsorProtocol.MAX_DURATION_MS);
+        } catch (NumberFormatException ex) { return; }
+        e.secret = m.args[3]; e.state = SponsorStore.ACTIVE;
+        store.put(e);
+    }
+
+    private static void setOutState(SponsorStore store, String from, String id, String state) {
+        SponsorStore.Entry e = store.find(SponsorStore.OUT, id, from);
+        if (e == null) return;
+        e.state = state;
+        store.put(e);
+    }
+
+    private static void onResult(SponsorStore store, String from, SponsorProtocol.Msg m) {
+        SponsorStore.Entry e = store.find(SponsorStore.OUT, m.args[0], from);
+        if (e == null) return;
+        try { e.used = Math.max(e.used, Integer.parseInt(m.args[2])); } catch (NumberFormatException ignored) { }
+        store.put(e);
+    }
+
+    private static void onRelay(Context c, SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
+        SponsorStore.Entry e = store.find(SponsorStore.IN, m.args[0], from);
+        if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
+        SponsorGrant g = e.grant();
+        int verdict = g.check(from, m.args[1], m.args[2], m.args[3], now);
+        if (verdict != SponsorGrant.OK) { sendControl(c, from, SponsorProtocol.result(e.id, false, e.used)); return; }
+        // Reserve the slot first so a retry or duplicate delivery cannot exceed the limit.
+        e.used++;
+        store.put(e);
+        String text = m.args[3].trim() + "\n" + c.getString(R.string.sponsor_footer);
+        Db db = new Db(c);
+        int sub = c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE)
+                .getInt(SimPreferenceKey.forAddress(m.args[2]), -1);
+        boolean started = SmsSending.sendSmsInBackground(c, db, m.args[2].trim(), text, "SPONSOR", 13000, 14000, sub, false);
+        if (!started) { e.used--; store.put(e); }
+        sendControl(c, from, SponsorProtocol.result(e.id, started, e.used));
+    }
+
+    /** Sends a protocol message directly, without saving it as a conversation message. */
+private static void onMessageRequest(Context c, SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
+        if (store.find(SponsorStore.MESSAGE_IN, m.args[0], from) != null) return;
+        if (store.isBlocked(from)) { sendControl(c, from, SponsorProtocol.messageDecision(m.args[0], false)); return; }
+        SponsorStore.Entry grant = store.find(SponsorStore.IN, m.args[1], from);
+        if (grant == null || !grant.isActive(now) || !grant.secret.equals(m.args[2])
+                || !SponsorGrant.validRecipient(m.args[3]) || m.args[4].trim().isEmpty()
+                || now - grant.created > SponsorProtocol.MAX_DURATION_MS) {
+            sendControl(c, from, SponsorProtocol.messageDecision(m.args[0], false));
+            return;
+        }
+        int pending = 0;
+        for (SponsorStore.Entry e : store.all()) if (SponsorStore.MESSAGE_IN.equals(e.role)
+                && SponsorStore.PENDING.equals(e.state) && SponsorGrant.samePhone(e.peer, from)) pending++;
+        if (pending >= 5) {
+            sendControl(c, from, SponsorProtocol.messageDecision(m.args[0], false));
+            return;
+        }
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.MESSAGE_IN; request.id = m.args[0]; request.peer = from;
+        request.grantId = grant.id; request.secret = grant.secret; request.recipient = m.args[3];
+        request.body = m.args[4]; request.state = SponsorStore.PENDING; request.created = now;
+        request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
+        store.put(request);
+        notifyMessageRequest(c, request);
+    }
+
+private static void onMessageDecision(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
+        SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
+        if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
+        boolean accepted = SponsorProtocol.MESSAGE_ACCEPT.equals(m.type);
+        e.state = accepted ? SponsorStore.ACTIVE : SponsorStore.REJECTED;
+        store.put(e);
+        if (accepted) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null) { grant.used++; store.put(grant); }
+        }
+        if (e.localMessageId > 0) new Db(c).status(e.localMessageId, SponsorProtocol.MESSAGE_ACCEPT.equals(m.type) ? "وافق الراعي؛ جارٍ الإرسال" : "رفض الراعي");
+    }
+
+private static void onMessageResult(Context c, SponsorStore store, String from, SponsorProtocol.Msg m) {
+        SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
+        if (e == null || (!SponsorStore.ACTIVE.equals(e.state) && !SponsorStore.PENDING.equals(e.state))) return;
+        boolean wasPending = SponsorStore.PENDING.equals(e.state);
+        boolean success = "1".equals(m.args[1]);
+        e.state = success ? "sent" : "failed";
+        store.put(e);
+        if (wasPending && success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null) { grant.used++; store.put(grant); }
+        } else if (!wasPending && !success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.OUT, e.grantId, from);
+            if (grant != null && grant.used > 0) { grant.used--; store.put(grant); }
+        }
+        if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "sent".equals(e.state) ? "تم الإرسال على حساب الراعي" : "لم يتم الإرسال من هاتف الراعي");
+    }
+
+static void decideMessage(Context c, String requestId, boolean approve) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
+        if (request == null || !SponsorStore.PENDING.equals(request.state)) return;
+        if (System.currentTimeMillis() >= request.expiry) {
+            request.state = SponsorStore.REJECTED; store.put(request);
+            sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return;
+        }
+        if (!approve) {
+            request.state = SponsorStore.REJECTED; store.put(request);
+            sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return;
+        }
+        SponsorStore.Entry grant = store.find(SponsorStore.IN, request.grantId, request.peer);
+        long now = System.currentTimeMillis();
+        if (grant == null || !grant.isActive(now) || !grant.secret.equals(request.secret)) {
+            request.state = SponsorStore.REVOKED; store.put(request);
+            sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+            return;
+        }
+        grant.used++;
+        store.put(grant);
+        request.state = "sending"; store.put(request);
+        sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, true));
+        int sub = c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE)
+                .getInt(SimPreferenceKey.forAddress(request.recipient), -1);
+        boolean started = SmsSending.sendSmsInBackground(c, new Db(c), request.recipient,
+                request.body, "SPONSOR_MESSAGE_" + request.id, 15000, 16000, sub, false);
+        if (!started) onSponsorSmsFinal(c, request.id, false);
+    }
+
+static void onSponsorSmsFinal(Context c, String requestId, boolean success) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
+        if (request == null || !"sending".equals(request.state)) return;
+        request.state = success ? "sent" : "failed"; store.put(request);
+        if (!success) {
+            SponsorStore.Entry grant = store.find(SponsorStore.IN, request.grantId, request.peer);
+            if (grant != null && grant.used > 0) { grant.used--; store.put(grant); }
+        }
+        sendControl(c, request.peer, SponsorProtocol.messageResult(request.id, success));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+    }
+
+static void blockMessage(Context c, String requestId) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
+        if (request == null || !SponsorStore.PENDING.equals(request.state)) return;
+        request.state = SponsorStore.REJECTED; store.put(request);
+        store.blockPeer(request.peer);
+        sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, false));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+    }
+
+private static void notifyMessageRequest(Context c, SponsorStore.Entry request) {
+        try {
+            NotificationHelper.createChannel(c);
+            Intent open = new Intent(c, SponsorActivity.class);
+            PendingIntent content = PendingIntent.getActivity(c, request.id.hashCode(), open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Intent yes = new Intent(c, SponsorDecisionReceiver.class).setAction(SponsorDecisionReceiver.ACTION_APPROVE)
+                    .putExtra("requestId", request.id);
+            Intent no = new Intent(c, SponsorDecisionReceiver.class).setAction(SponsorDecisionReceiver.ACTION_REJECT)
+                    .putExtra("requestId", request.id);
+            PendingIntent approve = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x41, yes,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent reject = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x52, no,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Intent blocked = new Intent(c, SponsorDecisionReceiver.class).setAction(SponsorDecisionReceiver.ACTION_BLOCK)
+                    .putExtra("requestId", request.id);
+            PendingIntent blockPi = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x63, blocked,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = new Notification.Builder(c, NotificationHelper.CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("طلب إرسال على حسابك")
+                    .setContentText(request.peer + " ← " + request.recipient + " · " + request.body)
+                    .setStyle(new Notification.BigTextStyle().bigText("من: " + request.peer + "\nإلى: "
+                            + request.recipient + "\nالرسالة: " + request.body))
+                    .setContentIntent(content).setAutoCancel(true)
+                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "موافقة", approve).build())
+                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "رفض", reject).build())
+                    .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "رفض وحظر", blockPi).build());
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+            if (nm != null) nm.notify(7100 + (request.id.hashCode() & 0x7fff), b.build());
+        } catch (Exception e) { Log.e(TAG, "Unable to notify per-message sponsor request", e); }
+    }
+
+static void expirePending(Context c) {
+        SponsorStore store = new SponsorStore(c);
+        long now = System.currentTimeMillis();
+        for (SponsorStore.Entry e : store.all()) {
+            if (!SponsorStore.PENDING.equals(e.state) || e.expiry <= 0 || now < e.expiry) continue;
+            if (SponsorStore.MESSAGE_IN.equals(e.role)) {
+                e.state = SponsorStore.REJECTED;
+                store.put(e);
+                sendControl(c, e.peer, SponsorProtocol.messageDecision(e.id, false));
+            } else if (SponsorStore.MESSAGE_OUT.equals(e.role)) {
+                e.state = "expired";
+                store.put(e);
+                if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "انتهت مهلة موافقة الراعي");
+            }
+        }
+    }
+
+    static boolean requestOnAccount(Context c, String recipient, String rawBody, long localMessageId) {
+            if (rawBody == null) return false;
+            String command = rawBody.trim();
+            if (!command.startsWith("*711") || (command.length() > 4 && !Character.isWhitespace(command.charAt(4)) && command.charAt(4) != ':')) return false;
+            String body = command.substring(4).trim();
+            if (body.startsWith(":")) body = body.substring(1).trim();
+            if (body.isEmpty() || !SponsorGrant.validRecipient(recipient)) {
+                SmsSending.postToast(c, "اكتب *711 ثم نص الرسالة، وتأكد من رقم المستلم.", android.widget.Toast.LENGTH_LONG);
+                return true;
+            }
+            SponsorStore store = new SponsorStore(c);
+            SponsorStore.Entry grant = null;
+            long now = System.currentTimeMillis();
+            for (SponsorStore.Entry e : store.all()) if (SponsorStore.OUT.equals(e.role) && e.isActive(now)
+                    && (grant == null || e.created > grant.created)) grant = e;
+            if (grant == null) {
+                return false;
+            }
+            SponsorStore.Entry request = new SponsorStore.Entry();
+            request.role = SponsorStore.MESSAGE_OUT; request.id = SponsorProtocol.newToken(8);
+            request.peer = grant.peer; request.grantId = grant.id; request.secret = grant.secret;
+            request.recipient = recipient.trim(); request.body = body; request.state = SponsorStore.PENDING;
+            request.created = now; request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
+            if (localMessageId > 0) request.localMessageId = localMessageId;
+            else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة الراعي");
+            store.put(request);
+            sendControl(c, grant.peer, SponsorProtocol.messageRequest(request.id, grant.id, grant.secret,
+                    request.recipient, body));
+            SmsSending.postToast(c, "أُرسل طلب الموافقة إلى " + grant.peer + ". لن تُرسل الرسالة قبل موافقته.", android.widget.Toast.LENGTH_LONG);
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return true;
+        }
+    
+        /** Sends a protocol message directly, without saving it as a conversation message. */
+
+    static void sendControl(Context c, String to, String text) {
+        try {
+            SmsManager sm = SmsManager.getDefault();
+            ArrayList<String> parts = sm.divideMessage(text);
+            sm.sendMultipartTextMessage(to, null, parts, null, null);
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to send sponsor control message", e);
+        }
+    }
+
+    private static void notifyRequest(Context c, String from) {
+        try {
+            NotificationHelper.createChannel(c);
+            Intent open = new Intent(c, SponsorActivity.class);
+            PendingIntent pi = PendingIntent.getActivity(c, 7001, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = new Notification.Builder(c, NotificationHelper.CHANNEL_ID);
+            b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle(c.getString(R.string.sponsor_notif_title))
+                    .setContentText(c.getString(R.string.sponsor_notif_text, from)).setContentIntent(pi).setAutoCancel(true);
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+            if (nm != null) nm.notify(7001, b.build());
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to notify sponsor request", e);
+        }
+    }
+
+    // ---- actions from the screen ----
+
+    static void sendRequest(Context c, String peer, int count) {
+        SponsorStore.Entry e = new SponsorStore.Entry();
+        e.role = SponsorStore.OUT; e.id = SponsorProtocol.newToken(6); e.peer = peer.trim();
+        e.state = SponsorStore.PENDING; e.limit = SponsorGrant.clampLimit(count); e.created = System.currentTimeMillis();
+        new SponsorStore(c).put(e);
+        sendControl(c, e.peer, SponsorProtocol.request(e.id, e.limit) + "\n" + c.getString(R.string.sponsor_request_text));
+    }
+
+    static void accept(Context c, String id, int count) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry e = store.find(SponsorStore.IN, id, null);
+        if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
+        e.limit = SponsorGrant.clampLimit(count);
+        e.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
+        e.secret = SponsorProtocol.newToken(10); e.state = SponsorStore.ACTIVE;
+        store.put(e);
+        sendControl(c, e.peer, SponsorProtocol.accept(e.id, e.limit, e.expiry, e.secret));
+    }
+
+    static void reject(Context c, String id) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry e = store.find(SponsorStore.IN, id, null);
+        if (e == null) return;
+        e.state = SponsorStore.REJECTED; store.put(e);
+        sendControl(c, e.peer, SponsorProtocol.reject(e.id));
+    }
+
+    static void revoke(Context c, String id) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry e = store.find(SponsorStore.IN, id, null);
+        if (e == null) return;
+        e.state = SponsorStore.REVOKED; store.put(e);
+        sendControl(c, e.peer, SponsorProtocol.revoke(e.id));
+    }
+
+    /** Requester side: relay one message through the sponsor's account. */
+    static boolean relay(Context c, String id, String recipient, String body) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry e = store.find(SponsorStore.OUT, id, null);
+        long now = System.currentTimeMillis();
+        if (e == null || !e.isActive(now) || !SponsorGrant.validRecipient(recipient) || body == null || body.trim().isEmpty()) return false;
+        e.used++;
+        store.put(e);
+        sendControl(c, e.peer, SponsorProtocol.send(e.id, e.secret, recipient.trim(), body.trim()));
+        return true;
+    }
+}

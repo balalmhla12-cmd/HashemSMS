@@ -1,0 +1,108 @@
+package com.hashem.sms;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.ArrayList;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Persists sponsor/requester entries in SharedPreferences (no database schema change). */
+final class SponsorStore {
+    static final String IN = "in", OUT = "out", MESSAGE_IN = "message_in", MESSAGE_OUT = "message_out", BLOCKED = "blocked";
+    static final String PENDING = "pending", ACTIVE = "active", REJECTED = "rejected", REVOKED = "revoked";
+    private static final String PREFS = "hashem_sponsor", KEY = "entries";
+    private static final int MAX_ENTRIES = 200;
+
+    static final class Entry {
+        String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
+        int limit, used; long expiry, created, localMessageId;
+        SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
+        boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && used < limit; }
+    }
+
+    private final SharedPreferences prefs;
+    SponsorStore(Context c) { prefs = c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    synchronized ArrayList<Entry> all() {
+        ArrayList<Entry> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString(KEY, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Entry e = new Entry();
+                e.role = o.optString("role"); e.id = o.optString("id"); e.peer = o.optString("peer");
+                e.state = o.optString("state"); e.secret = o.optString("secret");
+                e.grantId = o.optString("grantId"); e.recipient = o.optString("recipient"); e.body = o.optString("body");
+                e.limit = o.optInt("limit"); e.used = o.optInt("used");
+                e.expiry = o.optLong("expiry"); e.created = o.optLong("created"); e.localMessageId = o.optLong("localMessageId");
+                out.add(e);
+            }
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    private void save(ArrayList<Entry> list) {
+        while (list.size() > MAX_ENTRIES) list.remove(0);
+        JSONArray a = new JSONArray();
+        try {
+            for (Entry e : list) {
+                JSONObject o = new JSONObject();
+                o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
+                        .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body).put("limit", e.limit).put("used", e.used)
+                        .put("expiry", e.expiry).put("created", e.created).put("localMessageId", e.localMessageId);
+                a.put(o);
+            }
+        } catch (JSONException ignored) { }
+        prefs.edit().putString(KEY, a.toString()).apply();
+    }
+
+    synchronized Entry find(String role, String id, String peer) {
+        for (Entry e : all()) {
+            if (e.role.equals(role) && e.id.equals(id) && (peer == null || SponsorGrant.samePhone(e.peer, peer))) return e;
+        }
+        return null;
+    }
+
+    synchronized void put(Entry entry) {
+        ArrayList<Entry> list = all();
+        for (int i = 0; i < list.size(); i++) {
+            Entry e = list.get(i);
+            if (e.role.equals(entry.role) && e.id.equals(entry.id)) { list.set(i, entry); save(list); return; }
+        }
+        list.add(entry);
+        save(list);
+    }
+
+    synchronized void remove(String role, String id) {
+        ArrayList<Entry> list = all();
+        for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).role.equals(role) && list.get(i).id.equals(id)) list.remove(i);
+        save(list);
+    }
+
+    /** Number of requests received from this sender in the last 24 hours. */
+    synchronized int incomingRequestsToday(String peer, long now) {
+        int n = 0;
+        for (Entry e : all()) {
+            if (IN.equals(e.role) && SponsorGrant.samePhone(e.peer, peer) && now - e.created < SponsorProtocol.MAX_DURATION_MS) n++;
+        }
+        return n;
+    }
+
+    synchronized boolean isBlocked(String peer) {
+        for (Entry e : all()) if (BLOCKED.equals(e.role) && SponsorGrant.samePhone(e.peer, peer)) return true;
+        return false;
+    }
+
+    synchronized void blockPeer(String peer) {
+        if (peer == null || peer.trim().isEmpty() || isBlocked(peer)) return;
+        Entry e = new Entry(); e.role = BLOCKED; e.id = SponsorProtocol.newToken(8);
+        e.peer = peer.trim(); e.state = REVOKED; e.created = System.currentTimeMillis(); put(e);
+    }
+
+    synchronized int pendingIncomingCount() {
+        int n = 0;
+        for (Entry e : all()) if (IN.equals(e.role) && PENDING.equals(e.state)) n++;
+        return n;
+    }
+}
