@@ -51,4 +51,6 @@
     <color name="home_toggle_inactive">#BFE3F5</color>
     <color name="home_header_text">#FFFFFF</color>
     <color name="home_header_subtext">#CFE8F8</color>
+    <color name="bulk_header">#CFE8F8</color>
+    <color name="bulk_progress_track">#253247</color>
 </resources>

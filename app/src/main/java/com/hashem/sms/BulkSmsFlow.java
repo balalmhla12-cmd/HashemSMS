@@ -1,0 +1,464 @@
+package com.hashem.sms;
+
+import android.app.AlertDialog;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Set;
+
+/** Recipient selection and review screens for the existing bulk SMS flow. */
+final class BulkSmsFlow {
+    final MainActivity activity;
+    final LinkedHashMap<String, String[]> selected = new LinkedHashMap<>();
+    final ArrayList<String[]> contacts = new ArrayList<>();
+    final ArrayList<String[]> visibleContacts = new ArrayList<>();
+    int step = 0;
+    boolean loaded = false;
+    boolean dragging = false;
+    boolean selectionMode = false;
+    boolean dragSelectValue = true;
+    int lastDragPosition = RecyclerView.NO_POSITION;
+    float dragStartY;
+    String queryText = "";
+    String groupName = "";
+    String campaignName = "";
+    long savedGroupId = -1;
+
+    LinearLayout flowRoot, selectedPreview, reviewRows;
+    FrameLayout selectedPanel;
+    RecyclerView recycler;
+    ContactAdapter adapter;
+    EditText query, groupNameField, campaignNameField;
+    LinearLayout footer;
+    TextView contactState;
+
+    BulkSmsFlow(MainActivity activity) { this.activity = activity; }
+
+    void begin() {
+        step = 1;
+        selected.clear();
+        queryText = "";
+        groupName = "";
+        campaignName = "";
+        savedGroupId = -1;
+        seedFromNumbers(activity.pendingBulkNumbers);
+        activity.pendingBulkNumbers = "";
+        render();
+        loadContacts();
+    }
+
+    void seedFromNumbers(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return;
+        for (String line : raw.split("\\r?\\n")) {
+            String[] part = line.trim().split(",", 2);
+            String number = part[0].trim().replaceAll("[\\s()\\-]", "");
+            if (number.matches("\\+?[0-9]{5,20}")) {
+                String name = part.length > 1 ? part[1].trim() : "";
+                selected.put(key(number), new String[]{name, number});
+            }
+        }
+    }
+
+    void loadContacts() {
+        final long requestStartedAt = android.os.SystemClock.uptimeMillis();
+        new Thread(() -> {
+            ArrayList<String[]> result = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            android.database.Cursor cursor = null;
+            Exception failure = null;
+            try {
+                if (activity.checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    cursor = activity.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC");
+                    if (cursor != null) while (cursor.moveToNext()) addContact(result, seen, cursor.getString(0), cursor.getString(1));
+                } else {
+                    cursor = activity.db.listThreads("all");
+                    while (cursor.moveToNext()) addContact(result, seen, "", cursor.getString(cursor.getColumnIndexOrThrow("address")));
+                }
+            } catch (Exception error) {
+                failure = error;
+                android.util.Log.e("HashemSMS", "Unable to load bulk contacts", error);
+            } finally { if (cursor != null) try { cursor.close(); } catch (Exception ignored) {} }
+            final Exception loadFailure = failure;
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                contacts.clear(); contacts.addAll(result); loaded = true;
+                if (step == 1 && flowRoot != null && flowRoot.getVisibility() == View.VISIBLE) {
+                    applyFilter(queryText);
+                    if (contactState != null) {
+                        contactState.setVisibility(contacts.isEmpty() ? View.VISIBLE : View.GONE);
+                        if (contacts.isEmpty()) contactState.setText(activity.checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ? "لا توجد جهات اتصال بأرقام هاتف" : "امنح إذن جهات الاتصال لعرض الأسماء والأرقام");
+                    }
+                }
+                if (loadFailure != null) Toast.makeText(activity, "تعذّر تحميل جهات الاتصال؛ يمكنك إضافة رقم يدويًا.", Toast.LENGTH_LONG).show();
+                android.util.Log.d("HashemSMS", "Bulk contacts loaded in " + (android.os.SystemClock.uptimeMillis() - requestStartedAt) + " ms; count=" + result.size());
+            });
+        }, "hashem-bulk-contacts").start();
+    }
+
+    void addContact(ArrayList<String[]> target, Set<String> seen, String name, String number) {
+        if (number == null || number.trim().isEmpty()) return;
+        String clean = number.trim();
+        String normalized = key(clean);
+        if (normalized.isEmpty() || !seen.add(normalized)) return;
+        target.add(new String[]{name == null ? "" : name.trim(), clean});
+    }
+
+    String key(String number) { return number == null ? "" : number.replaceAll("[^0-9]", ""); }
+
+    void render() {
+        if (step == 0) { restoreShell(); return; }
+        hideShell();
+        if (flowRoot == null) {
+            flowRoot = new LinearLayout(activity);
+            flowRoot.setOrientation(LinearLayout.VERTICAL);
+            flowRoot.setBackgroundColor(UiResources.color(activity, R.color.surface));
+            activity.contentHost.addView(flowRoot, new FrameLayout.LayoutParams(-1, -1));
+        }
+        flowRoot.setVisibility(View.VISIBLE);
+        flowRoot.removeAllViews();
+        if (step == 1) { buildBackButton(); buildPicker(); }
+        else { flowRoot.addView(buildHeader(), new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 62))); buildReview(); }
+        buildFooter();
+    }
+
+    void hideShell() {
+        activity.headerBand.setVisibility(View.GONE);
+        activity.filtersScroll.setVisibility(View.GONE);
+        activity.otherScroll.setVisibility(View.GONE);
+        activity.threadsRecycler.setVisibility(View.GONE);
+        activity.emptyThreadsView.setVisibility(View.GONE);
+        activity.contactsScreen.setVisibility(View.GONE);
+        activity.composeButton.setVisibility(View.GONE);
+        activity.bottomNavigation.setVisibility(View.GONE);
+    }
+
+    void restoreShell() {
+        if (flowRoot != null) flowRoot.setVisibility(View.GONE);
+        if (footer != null && footer.getParent() == activity.root) activity.root.removeView(footer);
+        activity.headerBand.setVisibility(View.VISIBLE);
+        activity.filtersScroll.setVisibility(View.VISIBLE);
+        activity.bottomNavigation.setVisibility(View.VISIBLE);
+        activity.composeButton.setVisibility(View.VISIBLE);
+        activity.otherScroll.setVisibility(View.VISIBLE);
+    }
+
+    void buildBackButton() {
+        FrameLayout bar = new FrameLayout(activity);
+        TextView back = new TextView(activity); back.setText("←"); back.setTextSize(28);
+        back.setTextColor(UiResources.color(activity, R.color.on_surface)); back.setGravity(Gravity.CENTER);
+        back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
+        back.setOnClickListener(v -> { step = 0; render(); activity.render(); });
+        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        flowRoot.addView(bar, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)));
+    }
+
+    View buildHeader() {
+        FrameLayout header = new FrameLayout(activity);
+        header.setBackground(activity.rounded(UiResources.color(activity, R.color.primary_container), 0, UiResources.dp(activity, 22)));
+        TextView back = new TextView(activity);
+        back.setText("←"); back.setTextSize(30); back.setTextColor(UiResources.color(activity, R.color.on_surface));
+        back.setGravity(Gravity.CENTER); back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
+        back.setOnClickListener(v -> { if (step == 2) { step = 1; render(); } else { step = 0; render(); activity.render(); } });
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        header.addView(back, backLp);
+        ImageView group = new ImageView(activity); group.setImageResource(R.drawable.ic_group);
+        group.setColorFilter(UiResources.color(activity, R.color.on_surface));
+        FrameLayout.LayoutParams groupLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 42), UiResources.dp(activity, 42), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        groupLp.rightMargin = UiResources.dp(activity, 22); header.addView(group, groupLp);
+        LinearLayout center = new LinearLayout(activity); center.setOrientation(LinearLayout.VERTICAL); center.setGravity(Gravity.CENTER);
+        TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 20, true);
+        TextView stage = label("الخطوة " + (step == 1 ? "1" : "2") + " من 4", 13, false);
+        title.setTextColor(UiResources.color(activity, R.color.on_surface));
+        stage.setTextColor(UiResources.color(activity, R.color.on_surface_variant));
+        center.addView(title); center.addView(stage);
+        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 70), Gravity.TOP);
+        header.addView(center, centerLp);
+        android.widget.ProgressBar progress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(4); progress.setProgress(step == 1 ? 1 : 2);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.primary)));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.surface_variant)));
+        FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 4), Gravity.BOTTOM);
+        progressLp.setMargins(UiResources.dp(activity, 72), 0, UiResources.dp(activity, 72), UiResources.dp(activity, 12));
+        header.addView(progress, progressLp);
+        return header;
+    }
+
+    void buildPicker() {
+        query = new EditText(activity); query.setSingleLine(true); query.setTextSize(15); query.setText(queryText);
+        query.setHint("ابحث بالاسم أو رقم الهاتف"); query.setTextColor(UiResources.color(activity, R.color.on_surface));
+        query.setHintTextColor(UiResources.color(activity, R.color.on_surface_variant));
+        query.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        query.setPadding(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), 0);
+        query.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.search_border), UiResources.dp(activity, 18)));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50));
+        searchLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
+        flowRoot.addView(query, searchLp);
+
+        selectedPanel = new FrameLayout(activity); selectedPanel.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
+        LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
+        LinearLayout summary = new LinearLayout(activity); summary.setGravity(Gravity.CENTER_VERTICAL); summary.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView selectedTitle = label("جهات الاتصال المحددة", 15, true); summary.addView(selectedTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView count = label(selected.size() + " محددة", 13, true); count.setTextColor(UiResources.color(activity, R.color.primary_variant));
+        summary.addView(count); selectedContent.addView(summary);
+        ScrollView chipScroll = new ScrollView(activity); chipScroll.setVerticalScrollBarEnabled(true);
+        selectedPreview = new LinearLayout(activity); selectedPreview.setOrientation(LinearLayout.VERTICAL); selectedPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); chipScroll.addView(selectedPreview);
+        selectedContent.addView(chipScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 48)));
+        selectedPanel.addView(selectedContent, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams selectedLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 84));
+        selectedLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6)); flowRoot.addView(selectedPanel, selectedLp);
+        updateSelectedPreview();
+
+        LinearLayout listHeading = new LinearLayout(activity); listHeading.setGravity(Gravity.CENTER_VERTICAL); listHeading.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView allButton = label("□  تحديد الكل", 14, true); allButton.setTextColor(UiResources.color(activity, R.color.primary_variant)); allButton.setPadding(UiResources.dp(activity, 8), 0, UiResources.dp(activity, 8), 0);
+        allButton.setOnClickListener(v -> toggleAllVisible());
+        TextView contactsTitle = label("جهات الاتصال", 16, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 42), 1)); listHeading.addView(allButton);
+        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
+
+        recycler = new RecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
+        adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
+        recycler.setClipToPadding(false); recycler.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 4), UiResources.dp(activity, 8), UiResources.dp(activity, 4));
+        LinearLayout.LayoutParams recyclerLp = new LinearLayout.LayoutParams(-1, 0, 1); recyclerLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 8)); flowRoot.addView(recycler, recyclerLp);
+        applyFilter("");
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            public void onTextChanged(CharSequence s, int st, int before, int count) { queryText = s.toString(); applyFilter(queryText); }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
+        recycler.setOnTouchListener((view, event) -> handleDrag(event));
+        contactState = label(contacts.isEmpty() ? "جار تحميل جهات الاتصال..." : "", 14, false);
+        contactState.setGravity(Gravity.CENTER);
+        if (!contacts.isEmpty()) contactState.setVisibility(View.GONE);
+        flowRoot.addView(contactState, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 64)));
+    }
+
+    boolean handleDrag(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            dragging = false; dragStartY = event.getY(); lastDragPosition = RecyclerView.NO_POSITION;
+            View child = recycler.findChildViewUnder(event.getX(), event.getY());
+            if (child != null) { lastDragPosition = recycler.getChildAdapterPosition(child); if(lastDragPosition>=0) dragSelectValue = !isSelected(visibleContacts.get(lastDragPosition)); }
+        } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
+            if (Math.abs(event.getY() - dragStartY) > ViewConfiguration.get(activity).getScaledTouchSlop()) {
+                dragging = true;
+                if (!selectionMode) { selectionMode = true; if(lastDragPosition>=0) applySelectionAt(lastDragPosition, dragSelectValue); }
+            }
+            if (dragging) {
+                View child = recycler.findChildViewUnder(event.getX(), event.getY());
+                if (child != null) { int pos = recycler.getChildAdapterPosition(child); if (pos != RecyclerView.NO_POSITION && pos != lastDragPosition) { lastDragPosition = pos; applySelectionAt(pos, dragSelectValue); } }
+            }
+        } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+            dragging = false; lastDragPosition = RecyclerView.NO_POSITION;
+        }
+        return false;
+    }
+
+    void applyFilter(String value) {
+        if (adapter == null) return;
+        String q = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        visibleContacts.clear();
+        for (String[] item : contacts) if (q.isEmpty() || item[0].toLowerCase(Locale.ROOT).contains(q) || item[1].toLowerCase(Locale.ROOT).contains(q)) visibleContacts.add(item);
+        adapter.notifyDataSetChanged();
+    }
+
+    boolean isSelected(String[] contact) { return selected.containsKey(key(contact[1])); }
+    void applySelectionAt(int position, boolean checked) {
+        if (position < 0 || position >= visibleContacts.size()) return;
+        String[] item = visibleContacts.get(position); String id = key(item[1]);
+        if (checked) selected.put(id, item); else selected.remove(id);
+        if (adapter != null) adapter.notifyItemChanged(position);
+        updateSelectedPreview(); updateFooter();
+    }
+    void toggleAllVisible() {
+        boolean allSelected = !visibleContacts.isEmpty();
+        for (String[] item : visibleContacts) if (!isSelected(item)) { allSelected = false; break; }
+        for (String[] item : visibleContacts) { if (allSelected) selected.remove(key(item[1])); else selected.put(key(item[1]), item); }
+        if (adapter != null) adapter.notifyDataSetChanged(); updateSelectedPreview(); updateFooter();
+    }
+
+    void updateSelectedPreview() {
+        if (selectedPreview == null) return;
+        selectedPreview.removeAllViews();
+        for (String[] person : selected.values()) {
+            LinearLayout item = new LinearLayout(activity); item.setGravity(Gravity.CENTER_VERTICAL); item.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            TextView name = label(person[0].isEmpty() ? person[1] : person[0], 12, true); name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); item.addView(name);
+            item.setOnClickListener(v -> { selected.remove(key(person[1])); if (adapter != null) adapter.notifyDataSetChanged(); updateSelectedPreview(); updateFooter(); });
+            selectedPreview.addView(item, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 25)));
+        }
+        if (selectedPreview.getParent() instanceof View) {
+            View scrollContainer = (View) selectedPreview.getParent();
+            scrollContainer.post(() -> scrollContainer.scrollTo(0, selectedPreview.getHeight()));
+        }
+    }
+
+    FrameLayout avatar() {
+        FrameLayout frame = new FrameLayout(activity); frame.setBackground(activity.rounded(UiResources.color(activity, R.color.avatar_container), 0, UiResources.dp(activity, 40)));
+        ImageView icon = new ImageView(activity); icon.setImageResource(R.drawable.ic_nav_contacts); icon.setColorFilter(UiResources.color(activity, R.color.primary_variant));
+        int p = UiResources.dp(activity, 10); icon.setPadding(p, p, p, p); frame.addView(icon, new FrameLayout.LayoutParams(-1, -1)); return frame;
+    }
+
+    void buildReview() {
+        ScrollView body = new ScrollView(activity); body.setFillViewport(false);
+        LinearLayout content = new LinearLayout(activity); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(UiResources.dp(activity, 16), UiResources.dp(activity, 12), UiResources.dp(activity, 16), UiResources.dp(activity, 10)); body.addView(content);
+        LinearLayout recipientsCard = card();
+        LinearLayout top = new LinearLayout(activity); top.setGravity(Gravity.CENTER_VERTICAL); top.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView title = label("جهات الاتصال المحددة", 17, true); top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView count = label(String.valueOf(selected.size()), 25, true); count.setTextColor(UiResources.color(activity, R.color.primary_variant)); top.addView(count); recipientsCard.addView(top);
+        TextView description = label("يمكنك مراجعة القائمة وحذف أي مستلم قبل المتابعة.", 13, false); description.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); recipientsCard.addView(description);
+        ScrollView selectedScroll = new ScrollView(activity); reviewRows = new LinearLayout(activity); reviewRows.setOrientation(LinearLayout.VERTICAL); selectedScroll.addView(reviewRows);
+        recipientsCard.addView(selectedScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, Math.min(330, Math.max(90, selected.size() * 68)))));
+        for (String[] person : new ArrayList<>(selected.values())) addReviewRow(person);
+        TextView more = label("⌄  مرر لمراجعة بقية المستلمين", 13, false); more.setGravity(Gravity.CENTER); more.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); recipientsCard.addView(more);
+        LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(-1, -2); recLp.bottomMargin = UiResources.dp(activity, 12); content.addView(recipientsCard, recLp);
+
+        LinearLayout naming = card();
+        TextView groupLabel = label("اسم المجموعة (اختياري)", 16, true); naming.addView(groupLabel);
+        LinearLayout groupRow = new LinearLayout(activity); groupRow.setGravity(Gravity.CENTER_VERTICAL); groupRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        groupNameField = field("مثال: الأصدقاء"); groupNameField.setText(groupName); groupRow.addView(groupNameField, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 50), 1));
+        Button save = activity.button(savedGroupId > 0 ? "تم الحفظ" : "حفظ المستلمين كمجموعة"); save.setTextSize(12); save.setOnClickListener(v -> saveSelectedGroup());
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(UiResources.dp(activity, 148), UiResources.dp(activity, 50)); saveLp.setMargins(UiResources.dp(activity, 8), 0, 0, 0); groupRow.addView(save, saveLp); naming.addView(groupRow);
+        View divider = new View(activity); divider.setBackgroundColor(UiResources.color(activity, R.color.divider)); LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)); dividerLp.topMargin = UiResources.dp(activity, 10); dividerLp.bottomMargin = UiResources.dp(activity, 8); naming.addView(divider, dividerLp);
+        TextView campaignLabel = label("اسم الحملة (اختياري)", 16, true); naming.addView(campaignLabel);
+        campaignNameField = field("مثال: حملة التوعية"); campaignNameField.setText(campaignName); naming.addView(campaignNameField, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50)));
+        LinearLayout.LayoutParams namingLp = new LinearLayout.LayoutParams(-1, -2); namingLp.bottomMargin = UiResources.dp(activity, 12); content.addView(naming, namingLp);
+        flowRoot.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    void addReviewRow(String[] person) {
+        LinearLayout row = new LinearLayout(activity); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); row.setPadding(UiResources.dp(activity, 6), UiResources.dp(activity, 4), UiResources.dp(activity, 6), UiResources.dp(activity, 4));
+        row.addView(avatar(), new LinearLayout.LayoutParams(UiResources.dp(activity, 46), UiResources.dp(activity, 46)));
+        LinearLayout details = new LinearLayout(activity); details.setOrientation(LinearLayout.VERTICAL); details.setPadding(UiResources.dp(activity, 10), 0, UiResources.dp(activity, 8), 0);
+        details.addView(label(person[0].isEmpty() ? "جهة اتصال" : person[0], 15, true)); TextView number = label(person[1], 13, false); number.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); details.addView(number);
+        row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView remove = label("×", 26, true); remove.setTextColor(UiResources.color(activity, R.color.error)); remove.setGravity(Gravity.CENTER); row.addView(remove, new LinearLayout.LayoutParams(UiResources.dp(activity, 38), UiResources.dp(activity, 44)));
+        remove.setOnClickListener(v -> { selected.remove(key(person[1])); if (savedGroupId > 0) syncSavedGroup(); step = 2; render(); });
+        reviewRows.addView(row); View line = new View(activity); line.setBackgroundColor(UiResources.color(activity, R.color.divider)); reviewRows.addView(line, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)));
+    }
+
+    void saveSelectedGroup() {
+        groupName = groupNameField == null ? groupName : groupNameField.getText().toString().trim();
+        if (groupName.isEmpty()) { Toast.makeText(activity, "أدخل اسم المجموعة أولاً", Toast.LENGTH_SHORT).show(); return; }
+        if (savedGroupId <= 0) {
+            savedGroupId = activity.db.createGroup(groupName);
+            if (savedGroupId < 0) { Toast.makeText(activity, "تعذّر حفظ المجموعة؛ قد يكون الاسم مستخدمًا من قبل", Toast.LENGTH_LONG).show(); return; }
+        } else {
+            android.content.ContentValues value = new android.content.ContentValues(); value.put("name", groupName);
+            try { activity.db.getWritableDatabase().update("groups", value, "id=?", new String[]{String.valueOf(savedGroupId)}); }
+            catch (Exception error) { Toast.makeText(activity, "تعذّر تحديث اسم المجموعة", Toast.LENGTH_SHORT).show(); return; }
+        }
+        syncSavedGroup(); Toast.makeText(activity, "تم حفظ المجموعة", Toast.LENGTH_SHORT).show();
+    }
+
+    void syncSavedGroup() {
+        activity.db.getWritableDatabase().delete("group_members", "gid=?", new String[]{String.valueOf(savedGroupId)});
+        for (String[] person : selected.values()) activity.db.addGroupMember(savedGroupId, person[1], person[0]);
+    }
+
+    void addReviewRowAndRender(String[] person) { addReviewRow(person); }
+
+    void buildFooter() {
+        if (footer != null && footer.getParent() == activity.root) activity.root.removeView(footer);
+        footer = new LinearLayout(activity); footer.setOrientation(LinearLayout.HORIZONTAL); footer.setGravity(Gravity.CENTER_VERTICAL); footer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        footer.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 8));
+        footer.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 22)));
+        TextView summary = label(step == 1 ? selected.size() + " جهة اتصال محددة" : "جاهز للمتابعة", 15, true); summary.setTextColor(UiResources.color(activity, R.color.primary_variant));
+        footer.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        Button next = activity.button("التالي"); next.setTextColor(UiResources.color(activity, R.color.on_primary)); next.setBackground(activity.rounded(UiResources.color(activity, R.color.primary), 0, UiResources.dp(activity, 32))); next.setTextSize(17);
+        footer.addView(next, new LinearLayout.LayoutParams(UiResources.dp(activity, 156), UiResources.dp(activity, 56)));
+        next.setOnClickListener(v -> {
+            if (step == 1) {
+                if (selected.isEmpty()) { Toast.makeText(activity, "حدد مستلمًا واحدًا على الأقل", Toast.LENGTH_SHORT).show(); return; }
+                step = 2; render();
+            } else {
+                groupName = groupNameField == null ? groupName : groupNameField.getText().toString().trim();
+                campaignName = campaignNameField == null ? campaignName : campaignNameField.getText().toString().trim();
+                if (selected.isEmpty()) { step = 1; render(); return; }
+                ArrayList<String[]> recipients = new ArrayList<>(selected.values());
+                activity.openBulkCampaignMessageComposer(campaignName, recipients);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 76)); lp.setMargins(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 8));
+        activity.root.addView(footer, lp);
+    }
+
+    void updateFooter() {
+        if (footer == null || footer.getChildCount() == 0) return;
+        View v = footer.getChildAt(0); if (v instanceof TextView) ((TextView) v).setText(selected.size() + " جهة اتصال محددة");
+    }
+
+    LinearLayout card() {
+        LinearLayout card = new LinearLayout(activity); card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(UiResources.dp(activity, 14), UiResources.dp(activity, 12), UiResources.dp(activity, 14), UiResources.dp(activity, 10));
+        card.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 22))); return card;
+    }
+
+    EditText field(String hint) {
+        EditText field = new EditText(activity); field.setSingleLine(true); field.setTextSize(14); field.setHint(hint); field.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        field.setTextColor(UiResources.color(activity, R.color.on_surface)); field.setHintTextColor(UiResources.color(activity, R.color.on_surface_variant));
+        field.setPadding(UiResources.dp(activity, 12), 0, UiResources.dp(activity, 12), 0);
+        field.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.search_border), UiResources.dp(activity, 24))); return field;
+    }
+
+    TextView label(String text, int size, boolean bold) {
+        TextView view = activity.tv(text, size); view.setPadding(UiResources.dp(activity, 4), UiResources.dp(activity, 4), UiResources.dp(activity, 4), UiResources.dp(activity, 4));
+        if (bold) view.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.almarai_bold)); return view;
+    }
+
+    final class ContactAdapter extends RecyclerView.Adapter<ContactHolder> {
+        @Override public ContactHolder onCreateViewHolder(ViewGroup parent, int type) {
+            LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); row.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 7), UiResources.dp(activity, 8), UiResources.dp(activity, 7));
+            FrameLayout avatar = avatar(); row.addView(avatar, new LinearLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
+            LinearLayout details = new LinearLayout(activity); details.setOrientation(LinearLayout.VERTICAL); details.setGravity(Gravity.CENTER_VERTICAL); details.setPadding(UiResources.dp(activity, 10), 0, UiResources.dp(activity, 8), 0);
+            TextView name = label("", 15, true); TextView number = label("", 13, false); number.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); details.addView(name); details.addView(number);
+            android.widget.CheckBox check = new android.widget.CheckBox(activity); check.setButtonTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.primary_variant))); check.setVisibility(View.INVISIBLE); row.addView(check, new LinearLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
+            row.addView(details, 1, new LinearLayout.LayoutParams(0, -2, 1));
+            return new ContactHolder(row, name, number, check);
+        }
+        @Override public void onBindViewHolder(ContactHolder holder, int position) {
+            String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(selectionMode ? View.VISIBLE : View.INVISIBLE);
+            holder.itemView.setBackground(activity.rounded(UiResources.color(activity, isSelected(person) ? R.color.primary_container : R.color.card_surface), 0, UiResources.dp(activity, 14)));
+            holder.itemView.setOnLongClickListener(v -> { selectionMode = true; notifyDataSetChanged(); applySelectionAt(holder.getBindingAdapterPosition(), true); return true; });
+            holder.itemView.setOnClickListener(v -> { if (selectionMode) applySelectionAt(holder.getBindingAdapterPosition(), !isSelected(person)); });
+            holder.check.setOnClickListener(v -> applySelectionAt(holder.getBindingAdapterPosition(), holder.check.isChecked()));
+        }
+        @Override public int getItemCount() { return visibleContacts.size(); }
+    }
+
+    final class ContactHolder extends RecyclerView.ViewHolder {
+        final TextView name, number; final android.widget.CheckBox check;
+        ContactHolder(View row, TextView name, TextView number, android.widget.CheckBox check) { super(row); this.name=name; this.number=number; this.check=check; }
+    }
+
+    void addImportedLines(String raw) {
+        for (String line : raw.split("\\r?\\n")) {
+            String[] part = line.trim().split(",", 2); String number = part[0].trim().replaceAll("[\\s()\\-]", "");
+            if (number.matches("\\+?[0-9]{5,20}")) selected.put(key(number), new String[]{part.length > 1 ? part[1].trim() : "", number});
+        }
+        updateSelectedPreview(); updateFooter(); if (adapter != null) adapter.notifyDataSetChanged();
+    }
+}
