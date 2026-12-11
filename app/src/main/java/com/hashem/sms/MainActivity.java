@@ -826,7 +826,7 @@ void pickContactsForCompose(EditText destination){
   if(rawY<scrollLocation[1]+edge)bulkPickScroll.scrollBy(0,-UiResources.dp(this,20));
   else if(rawY>scrollLocation[1]+bulkPickScroll.getHeight()-edge)bulkPickScroll.scrollBy(0,UiResources.dp(this,20));
   int[] rowsLocation=new int[2];bulkPickRows.getLocationOnScreen(rowsLocation);
-  int y=(int)rawY-rowsLocation[1]+bulkPickScroll.getScrollY();
+  int y=(int)rawY-rowsLocation[1];
   for(int i=0;i<bulkPickRows.getChildCount();i++){
    View row=bulkPickRows.getChildAt(i);Object tag=row.getTag();
    if(!(tag instanceof String[])||y<row.getTop()||y>row.getBottom())continue;
