@@ -22,6 +22,7 @@
   <activity android:name=".ConversationActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".SettingsActivity" android:exported="false" android:label="@string/settings_title"/>
   <activity android:name=".SponsorActivity" android:exported="false" android:label="@string/sponsor_title"/>
+  <receiver android:name=".SponsorDecisionReceiver" android:exported="false"/>
   <activity android:name=".Approval711Activity" android:exported="false" android:label="موافقة الرسالة"/>
   <activity android:name=".BackupActivity" android:exported="false" android:label="@string/settings_backup"/>
   <activity android:name=".MainActivity" android:exported="true">
