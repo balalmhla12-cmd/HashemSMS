@@ -767,7 +767,7 @@ void pickContactsForCompose(EditText destination){
    String[] person=bulkPickAll.get(i);String name=person[0],number=person[1];
    if(!qq.isEmpty()&&!name.toLowerCase(Locale.ROOT).contains(qq)&&!number.toLowerCase(Locale.ROOT).contains(qq))continue;
    shown.add(person);final String key=pickKey(number);
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(UiResources.dp(this,12),UiResources.dp(this,10),UiResources.dp(this,10),UiResources.dp(this,10));row.setTag(person);
+   LinearLayout row=new LinearLayout(this){@Override public boolean performClick(){return super.performClick();}};row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(UiResources.dp(this,12),UiResources.dp(this,10),UiResources.dp(this,10),UiResources.dp(this,10));row.setTag(person);
    View av=pickAvatar(i,48);row.addView(av);
    LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
    TextView nm=tvp(name.isEmpty()?number:name,16);boldFont(nm);nm.setGravity(Gravity.START);labels.addView(nm);
@@ -776,7 +776,7 @@ void pickContactsForCompose(EditText destination){
    CheckBox cb=new CheckBox(this);cb.setChecked(bulkPickSelected.containsKey(key));cb.setVisibility(bulkPickSelectionMode||!bulkPickQuery.trim().isEmpty()?View.VISIBLE:View.INVISIBLE);cb.setOnCheckedChangeListener((v,checked)->setBulkPickChecked(name,key,checked));row.addView(cb);
    row.setOnClickListener(v->cb.setChecked(!cb.isChecked()));
    row.setOnLongClickListener(v->{bulkPickSelectionMode=true;bulkPickDragActive=true;bulkPickDragValue=!bulkPickSelected.containsKey(key);bulkPickLastDragKey="";updateBulkPickCheckboxVisibility(rows);applyBulkPickDragSelection(person,bulkPickDragValue);bulkPickLastDragKey=key;v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);requestBulkPickParentInterception(v,true);return true;});
-   row.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_MOVE&&bulkPickDragActive){requestBulkPickParentInterception(v,true);updateBulkPickDragAt(event.getRawY());return true;}if((action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)&&bulkPickDragActive){bulkPickDragActive=false;bulkPickLastDragKey="";requestBulkPickParentInterception(v,false);return true;}return false;});
+   row.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_MOVE&&bulkPickDragActive){requestBulkPickParentInterception(v,true);updateBulkPickDragAt(event.getRawY());return true;}if((action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)&&bulkPickDragActive){bulkPickDragActive=false;bulkPickLastDragKey="";requestBulkPickParentInterception(v,false);return true;}if(action==android.view.MotionEvent.ACTION_UP){v.performClick();return true;}return false;});
    rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
    View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.divider));LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(-1,1);ll.setMargins(UiResources.dp(this,12),0,UiResources.dp(this,12),0);rows.addView(line,ll);
   }
