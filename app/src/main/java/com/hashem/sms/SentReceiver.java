@@ -69,6 +69,9 @@ public final class SentReceiver extends BroadcastReceiver {
 
         context.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED)
                 .setPackage(context.getPackageName()));
+        if (tag != null && tag.startsWith("SPONSOR_MESSAGE_")) {
+            SponsorService.onSponsorSmsFinal(context, tag.substring("SPONSOR_MESSAGE_".length()), finalSuccess);
+        }
         if (finalSuccess && address != null && !address.trim().isEmpty()
                 && NotificationHelper.isConversationNotificationActive(context, address)) {
             NotificationHelper.showConversationNotification(context, address);
