@@ -3,7 +3,7 @@ import android.app.*;import android.app.role.RoleManager;import android.telephon
 
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  BroadcastReceiver smsUpdatedReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){if(list!=null&&!isFinishing()&&!isDestroyed())onSmsUpdated();}}; boolean smsUpdatedReceiverRegistered=false; boolean basePermissionRequestPending=false;
- LinearLayout root,list,bulkCampaignHistory,headerBand,bulkPickBar; String bulkDraftName="",bulkDraftNumbers="",bulkDraftBody="",bulkDraftGroup="",bulkPickQuery="",bulkGroupQuery=""; boolean bulkReviewExpanded=false,bulkTrackExpanded=false; long bulkTrackCampaignId=0L; ArrayList<String[]> bulkPickAll; final LinkedHashMap<String,String[]> bulkPickSelected=new LinkedHashMap<>(); EditText search,bulkCampaignName,bulkNumbers,bulkBody; Db db; SubscriptionChoiceCallback pendingSubscriptionAction; boolean pendingForceSimPicker=false; int purple; TextView title; int unreadMessageCount=0,failedMessageCount=0; long filterCountGeneration=0; String filter="all",selectedBottomTab="conversations"; volatile boolean systemSynced=false; boolean syncStarted=false;
+ LinearLayout root,list,bulkCampaignHistory,headerBand,bulkPickBar; String bulkDraftName="",bulkDraftNumbers="",bulkDraftBody="",bulkDraftGroup="",bulkPickQuery="",bulkGroupQuery=""; boolean bulkReviewExpanded=false,bulkTrackExpanded=false; long bulkTrackCampaignId=0L; ArrayList<String[]> bulkPickAll; final LinkedHashMap<String,String[]> bulkPickSelected=new LinkedHashMap<>(); boolean bulkPickSelectionMode=false,bulkPickDragActive=false,bulkPickDragValue=false; String bulkPickLastDragKey=""; ScrollView bulkPickScroll; LinearLayout bulkPickRows; EditText search,bulkCampaignName,bulkNumbers,bulkBody; Db db; SubscriptionChoiceCallback pendingSubscriptionAction; boolean pendingForceSimPicker=false; int purple; TextView title; int unreadMessageCount=0,failedMessageCount=0; long filterCountGeneration=0; String filter="all",selectedBottomTab="conversations"; volatile boolean systemSynced=false; boolean syncStarted=false;
  static final java.util.concurrent.ExecutorService DATA_EXECUTOR=java.util.concurrent.Executors.newSingleThreadExecutor();
  static final java.util.concurrent.ExecutorService IMAGE_EXECUTOR=java.util.concurrent.Executors.newFixedThreadPool(2);
  final HashMap<String,ContactData> contactCache=new HashMap<>(); final android.util.LruCache<String,android.graphics.Bitmap> contactBitmapCache=new android.util.LruCache<String,android.graphics.Bitmap>(50){@Override protected int sizeOf(String key,android.graphics.Bitmap value){return 1;}}; final HashSet<String> contactPhotoPending=new HashSet<>(); final HashSet<String> contactLookupPending=new HashSet<>(); long contactCacheGeneration=0; boolean contactsObserverRegistered=false; final android.os.Handler contactsObserverHandler=new android.os.Handler(android.os.Looper.getMainLooper()); final Runnable contactsObserverDebounceRunnable=()->invalidateContactCaches(); final android.database.ContentObserver contactsObserver=new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())){@Override public void onChange(boolean selfChange){contactsObserverHandler.removeCallbacks(contactsObserverDebounceRunnable);contactsObserverHandler.postDelayed(contactsObserverDebounceRunnable,600);}};
@@ -663,7 +663,7 @@ void pickContactsForCompose(EditText destination){
    LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
    Button selectAll=button("تحديد كل النتائج");Button clear=button("إلغاء التحديد");
    actions.addView(selectAll,new LinearLayout.LayoutParams(0,-2,1));actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1));panel.addView(actions);
-   LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(rows);int pickerHeight=(int)(getResources().getDisplayMetrics().density*360);panel.addView(scroll,new LinearLayout.LayoutParams(-1,pickerHeight));
+   LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(rows);bulkPickScroll=scroll;int pickerHeight=(int)(getResources().getDisplayMetrics().density*360);panel.addView(scroll,new LinearLayout.LayoutParams(-1,pickerHeight));
    final String[] currentQuery={""};
    Runnable refresh=()->{
     rows.removeAllViews();currentQuery[0]=query.getText().toString().trim().toLowerCase(Locale.ROOT);int shown=0;
@@ -743,7 +743,7 @@ void pickContactsForCompose(EditText destination){
    selAll.setOnCheckedChangeListener(null);selAll.setChecked(all);selAll.setOnCheckedChangeListener(selAllListener(shown,rows,selAll));
   };
   pickRefresh=refreshSelection;
-  q.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){bulkPickQuery=s.toString().trim();renderPickRows(rows,shown,selAll);}public void afterTextChanged(android.text.Editable e){}});
+  q.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){bulkPickQuery=s.toString().trim();if(!bulkPickQuery.isEmpty())bulkPickSelectionMode=true;renderPickRows(rows,shown,selAll);}public void afterTextChanged(android.text.Editable e){}});
   selAllText.setOnClickListener(v->selAll.setChecked(!selAll.isChecked()));
   next.setOnClickListener(v->{
    if(bulkPickSelected.isEmpty()){Toast.makeText(this,"حدد مستلمًا واحدًا على الأقل",Toast.LENGTH_SHORT).show();return;}
@@ -757,27 +757,84 @@ void pickContactsForCompose(EditText destination){
  Runnable pickRefresh;
  String[] findPerson(String number){String key=pickKey(number);for(String[] p:bulkPickAll)if(pickKey(p[1]).equals(key))return p;return null;}
  void boldFont(TextView t){try{t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this,R.font.almarai_bold));}catch(Exception ignored){t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}}
- android.widget.CompoundButton.OnCheckedChangeListener selAllListener(ArrayList<String[]> shown,LinearLayout rows,CheckBox selAll){return (v,checked)->{for(String[] person:shown){String key=pickKey(person[1]);if(checked)bulkPickSelected.put(key,new String[]{person[0],key});else bulkPickSelected.remove(key);}renderPickRows(rows,shown,selAll);};}
+ android.widget.CompoundButton.OnCheckedChangeListener selAllListener(ArrayList<String[]> shown,LinearLayout rows,CheckBox selAll){return (v,checked)->{bulkPickSelectionMode=true;updateBulkPickCheckboxVisibility(rows);for(String[] person:shown){String key=pickKey(person[1]);if(checked)bulkPickSelected.put(key,new String[]{person[0],key});else bulkPickSelected.remove(key);}renderPickRows(rows,shown,selAll);};}
  void renderPickRows(LinearLayout rows,ArrayList<String[]> shown,CheckBox selAll){
+  bulkPickRows=rows;
   rows.removeAllViews();shown.clear();String qq=bulkPickQuery.toLowerCase(Locale.ROOT);
   for(int i=0;i<bulkPickAll.size();i++){
    String[] person=bulkPickAll.get(i);String name=person[0],number=person[1];
    if(!qq.isEmpty()&&!name.toLowerCase(Locale.ROOT).contains(qq)&&!number.toLowerCase(Locale.ROOT).contains(qq))continue;
    shown.add(person);final String key=pickKey(number);
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(UiResources.dp(this,12),UiResources.dp(this,10),UiResources.dp(this,10),UiResources.dp(this,10));
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(UiResources.dp(this,12),UiResources.dp(this,10),UiResources.dp(this,10),UiResources.dp(this,10));row.setTag(person);
    View av=pickAvatar(i,48);row.addView(av);
    LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
    TextView nm=tvp(name.isEmpty()?number:name,16);boldFont(nm);nm.setGravity(Gravity.START);labels.addView(nm);
    if(!name.isEmpty()){TextView num=tvp(number,14);num.setTextColor(UiResources.color(this,R.color.on_surface_variant));num.setGravity(Gravity.START);num.setTextDirection(View.TEXT_DIRECTION_LTR);labels.addView(num);}
    row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-   CheckBox cb=new CheckBox(this);cb.setChecked(bulkPickSelected.containsKey(key));cb.setOnCheckedChangeListener((v,checked)->{if(checked)bulkPickSelected.put(key,new String[]{name,key});else bulkPickSelected.remove(key);if(pickRefresh!=null)pickRefresh.run();});row.addView(cb);
+   CheckBox cb=new CheckBox(this);cb.setChecked(bulkPickSelected.containsKey(key));cb.setVisibility(bulkPickSelectionMode||!bulkPickQuery.trim().isEmpty()?View.VISIBLE:View.INVISIBLE);cb.setOnCheckedChangeListener((v,checked)->setBulkPickChecked(name,key,checked));row.addView(cb);
    row.setOnClickListener(v->cb.setChecked(!cb.isChecked()));
+   row.setOnLongClickListener(v->{bulkPickSelectionMode=true;bulkPickDragActive=true;bulkPickDragValue=!bulkPickSelected.containsKey(key);bulkPickLastDragKey="";updateBulkPickCheckboxVisibility(rows);applyBulkPickDragSelection(person,bulkPickDragValue);bulkPickLastDragKey=key;v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);requestBulkPickParentInterception(v,true);return true;});
+   row.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_MOVE&&bulkPickDragActive){requestBulkPickParentInterception(v,true);updateBulkPickDragAt(event.getRawY());return true;}if((action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)&&bulkPickDragActive){bulkPickDragActive=false;bulkPickLastDragKey="";requestBulkPickParentInterception(v,false);return true;}return false;});
    rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
    View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.divider));LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(-1,1);ll.setMargins(UiResources.dp(this,12),0,UiResources.dp(this,12),0);rows.addView(line,ll);
   }
   if(shown.isEmpty())rows.addView(tvp("لا توجد نتائج مطابقة",15));
   if(pickRefresh!=null)pickRefresh.run();
  }
+
+ void setBulkPickChecked(String name,String key,boolean checked){
+  if(checked)bulkPickSelected.put(key,new String[]{name,key});else bulkPickSelected.remove(key);
+  if(pickRefresh!=null)pickRefresh.run();
+ }
+ void updateBulkPickCheckboxVisibility(LinearLayout rows){
+  if(rows==null)return;
+  for(int i=0;i<rows.getChildCount();i++){
+   View child=rows.getChildAt(i);if(!(child.getTag() instanceof String[]))continue;
+   if(child instanceof ViewGroup&&((ViewGroup)child).getChildCount()>2){
+    View check=((ViewGroup)child).getChildAt(2);
+    if(check instanceof CheckBox)check.setVisibility(bulkPickSelectionMode?View.VISIBLE:View.INVISIBLE);
+   }
+  }
+ }
+ void requestBulkPickParentInterception(View child,boolean disallow){
+  android.view.ViewParent parent=child.getParent();
+  while(parent!=null){parent.requestDisallowInterceptTouchEvent(disallow);if(parent==bulkPickScroll)break;parent=parent.getParent();}
+ }
+ void applyBulkPickDragSelection(String[] person,boolean checked){
+  if(person==null||person.length<2)return;
+  String key=pickKey(person[1]);boolean changed=checked?!bulkPickSelected.containsKey(key):bulkPickSelected.containsKey(key);
+  if(checked)bulkPickSelected.put(key,new String[]{person[0],key});else bulkPickSelected.remove(key);
+  if(bulkPickRows!=null){
+   for(int i=0;i<bulkPickRows.getChildCount();i++){
+    View row=bulkPickRows.getChildAt(i);Object tag=row.getTag();
+    if(!(tag instanceof String[]))continue;
+    String[] item=(String[])tag;if(!pickKey(item[1]).equals(key))continue;
+    if(row instanceof ViewGroup&&((ViewGroup)row).getChildCount()>2){
+     View check=((ViewGroup)row).getChildAt(2);
+     if(check instanceof CheckBox){CheckBox box=(CheckBox)check;box.setOnCheckedChangeListener(null);box.setChecked(checked);box.setVisibility(View.VISIBLE);box.setOnCheckedChangeListener((button,isChecked)->setBulkPickChecked(item[0],key,isChecked));}
+    }
+    break;
+   }
+  }
+  if(changed&&pickRefresh!=null)pickRefresh.run();
+ }
+ void updateBulkPickDragAt(float rawY){
+  if(bulkPickRows==null||bulkPickScroll==null)return;
+  int[] scrollLocation=new int[2];bulkPickScroll.getLocationOnScreen(scrollLocation);
+  int edge=UiResources.dp(this,44);
+  if(rawY<scrollLocation[1]+edge)bulkPickScroll.scrollBy(0,-UiResources.dp(this,20));
+  else if(rawY>scrollLocation[1]+bulkPickScroll.getHeight()-edge)bulkPickScroll.scrollBy(0,UiResources.dp(this,20));
+  int[] rowsLocation=new int[2];bulkPickRows.getLocationOnScreen(rowsLocation);
+  int y=(int)rawY-rowsLocation[1]+bulkPickScroll.getScrollY();
+  for(int i=0;i<bulkPickRows.getChildCount();i++){
+   View row=bulkPickRows.getChildAt(i);Object tag=row.getTag();
+   if(!(tag instanceof String[])||y<row.getTop()||y>row.getBottom())continue;
+   String[] person=(String[])tag;String key=pickKey(person[1]);
+   if(!key.equals(bulkPickLastDragKey)){applyBulkPickDragSelection(person,bulkPickDragValue);bulkPickLastDragKey=key;}
+   break;
+  }
+ }
+
  TextView tvp(String text,int sp){TextView t=tv(text,sp);t.setPadding(0,0,0,0);return t;}
 
  ArrayList<String[]> parseDraftRecipients(){
