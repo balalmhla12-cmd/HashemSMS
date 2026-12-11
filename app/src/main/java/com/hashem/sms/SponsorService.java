@@ -257,6 +257,41 @@ static void expirePending(Context c) {
         }
     }
 
+    static boolean requestOnAccount(Context c, String recipient, String rawBody, long localMessageId) {
+            if (rawBody == null) return false;
+            String command = rawBody.trim();
+            if (!command.startsWith("*711") || (command.length() > 4 && !Character.isWhitespace(command.charAt(4)) && command.charAt(4) != ':')) return false;
+            String body = command.substring(4).trim();
+            if (body.startsWith(":")) body = body.substring(1).trim();
+            if (body.isEmpty() || !SponsorGrant.validRecipient(recipient)) {
+                SmsSending.postToast(c, "اكتب *711 ثم نص الرسالة، وتأكد من رقم المستلم.", android.widget.Toast.LENGTH_LONG);
+                return true;
+            }
+            SponsorStore store = new SponsorStore(c);
+            SponsorStore.Entry grant = null;
+            long now = System.currentTimeMillis();
+            for (SponsorStore.Entry e : store.all()) if (SponsorStore.OUT.equals(e.role) && e.isActive(now)
+                    && (grant == null || e.created > grant.created)) grant = e;
+            if (grant == null) {
+                return false;
+            }
+            SponsorStore.Entry request = new SponsorStore.Entry();
+            request.role = SponsorStore.MESSAGE_OUT; request.id = SponsorProtocol.newToken(8);
+            request.peer = grant.peer; request.grantId = grant.id; request.secret = grant.secret;
+            request.recipient = recipient.trim(); request.body = body; request.state = SponsorStore.PENDING;
+            request.created = now; request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
+            if (localMessageId > 0) request.localMessageId = localMessageId;
+            else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة الراعي");
+            store.put(request);
+            sendControl(c, grant.peer, SponsorProtocol.messageRequest(request.id, grant.id, grant.secret,
+                    request.recipient, body));
+            SmsSending.postToast(c, "أُرسل طلب الموافقة إلى " + grant.peer + ". لن تُرسل الرسالة قبل موافقته.", android.widget.Toast.LENGTH_LONG);
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return true;
+        }
+    
+        /** Sends a protocol message directly, without saving it as a conversation message. */
+
     static void sendControl(Context c, String to, String text) {
         try {
             SmsManager sm = SmsManager.getDefault();
