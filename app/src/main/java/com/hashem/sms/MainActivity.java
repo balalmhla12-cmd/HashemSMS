@@ -663,7 +663,7 @@ void pickContactsForCompose(EditText destination){
    LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
    Button selectAll=button("تحديد كل النتائج");Button clear=button("إلغاء التحديد");
    actions.addView(selectAll,new LinearLayout.LayoutParams(0,-2,1));actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1));panel.addView(actions);
-   LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(rows);bulkPickScroll=scroll;int pickerHeight=(int)(getResources().getDisplayMetrics().density*360);panel.addView(scroll,new LinearLayout.LayoutParams(-1,pickerHeight));
+   LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(rows);int pickerHeight=(int)(getResources().getDisplayMetrics().density*360);panel.addView(scroll,new LinearLayout.LayoutParams(-1,pickerHeight));
    final String[] currentQuery={""};
    Runnable refresh=()->{
     rows.removeAllViews();currentQuery[0]=query.getText().toString().trim().toLowerCase(Locale.ROOT);int shown=0;
@@ -692,6 +692,7 @@ void pickContactsForCompose(EditText destination){
   box.setLayoutParams(new LinearLayout.LayoutParams(UiResources.dp(this,sizeDp),UiResources.dp(this,sizeDp)));return box;
  }
  void renderBulkPicker(){
+  bulkPickScroll=otherScroll;bulkPickDragActive=false;bulkPickSelectionMode=!bulkPickQuery.trim().isEmpty();
   list.setPadding(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,8));
   if(bulkPickAll==null){bulkPickAll=loadBulkPickerContacts();if(bulkPickAll==null){bulkPickAll=null;filter="bulk-compose";render();return;}}
   final int primary=UiResources.color(this,R.color.primary),cardBg=UiResources.color(this,R.color.card_surface),stroke=UiResources.color(this,R.color.card_stroke),dim=UiResources.color(this,R.color.on_surface_variant);
