@@ -53,7 +53,7 @@ public final class SentReceiver extends BroadcastReceiver {
 
         Db db = new Db(context);
         boolean finalSuccess = !result.failed;
-        if (result.failed) Log.e(TAG, "Multipart SMS send failed for message id=" + messageId + " partsFailed=" + result.failedParts);
+        if (result.failed) Log.e(TAG, "Multipart SMS send failed for message id=" + messageId);
         applyFinalResult(context, db, messageId, finalSuccess);
         db.updateBulkRecipientStatus(messageId,
                 finalSuccess ? "تم الإرسال" : "لم يتم الإرسال");
