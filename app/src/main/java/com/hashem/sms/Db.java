@@ -143,6 +143,20 @@ public class Db extends SQLiteOpenHelper{
   finally{if(c!=null)c.close();}
   if(!sendFailed){status(id,deliveryStatus);updateBulkRecipientStatus(id,deliveryStatus);}
  }
+ public void saveIncomingToSystemProvider(Context context,long id){
+  PROVIDER_SYNC_LOCK.lock();Cursor c=null;
+  try{
+   c=getReadableDatabase().query("messages",new String[]{"address","body","ts","provider_id"},"id=?",new String[]{String.valueOf(id)},null,null,null);
+   if(!c.moveToFirst()||c.getLong(3)>0)return;
+   ContentValues v=new ContentValues();v.put(Telephony.Sms.ADDRESS,c.getString(0));v.put(Telephony.Sms.BODY,c.getString(1));
+   v.put(Telephony.Sms.DATE,c.getLong(2));v.put(Telephony.Sms.READ,0);v.put(Telephony.Sms.SEEN,0);
+   v.put(Telephony.Sms.TYPE,Telephony.Sms.MESSAGE_TYPE_INBOX);
+   Uri uri=context.getContentResolver().insert(Telephony.Sms.Inbox.CONTENT_URI,v);
+   if(uri!=null&&uri.getLastPathSegment()!=null)linkProviderMessage(id,Long.parseLong(uri.getLastPathSegment()));
+   else Log.e("HashemSMS","Android SMS provider returned no URI for sponsor incoming copy id="+id);
+  }catch(Exception e){Log.e("HashemSMS","Failed to write sponsor incoming copy to Android SMS provider",e);}
+  finally{try{if(c!=null)c.close();}finally{PROVIDER_SYNC_LOCK.unlock();}}
+ }
  public void saveOutgoingToSystemProvider(Context context,long id){
   PROVIDER_SYNC_LOCK.lock();Cursor c=null;
   try{c=getReadableDatabase().query("messages",new String[]{"address","body","ts"},"id=?",new String[]{String.valueOf(id)},null,null,null);if(!c.moveToFirst())return;
