@@ -49,7 +49,6 @@ final class SponsorStore {
     }
 
     private void save(ArrayList<Entry> list) {
-        (LOCK) {
         synchronized (LOCK) {
         while (list.size() > MAX_ENTRIES) list.remove(0);
         JSONArray a = new JSONArray();
@@ -93,10 +92,13 @@ final class SponsorStore {
         }
     }
 
-    synchronized void remove(String role, String id) {
-        ArrayList<Entry> list = all();
-        for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).role.equals(role) && list.get(i).id.equals(id)) list.remove(i);
-        save(list);
+    void remove(String role, String id) {
+        synchronized (LOCK) {
+            ArrayList<Entry> list = all();
+            for (int i = list.size() - 1; i >= 0; i--)
+                if (list.get(i).role.equals(role) && list.get(i).id.equals(id)) list.remove(i);
+            save(list);
+        }
     }
 
     /** Number of requests received from this sender in the last 24 hours. */
