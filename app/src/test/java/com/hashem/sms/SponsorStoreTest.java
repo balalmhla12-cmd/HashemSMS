@@ -24,7 +24,7 @@ public class SponsorStoreTest {
     private SponsorStore.Entry request(String id, String grantId) {
         SponsorStore.Entry e = new SponsorStore.Entry();
         e.role = SponsorStore.MESSAGE_IN; e.id = id; e.peer = "+967771234567";
-        e.grantId = grantId; e.secret = "SECRET123"; e.state = SponsorStore.PENDING;
+        e.grantId = grantId; e.secret = "SECRET123"; e.state = SponsorStore.PENDING; e.ownLineMatched = true;
         e.expiry = Long.MAX_VALUE; e.created = 1; e.body = "hello";
         store.put(e);
         return e;
@@ -101,6 +101,46 @@ public class SponsorStoreTest {
     @Test public void requestCannotBeReservedByAnotherSender() {
         request("REQUEST1", "GRANT01");
         assertFalse(store.beginMessageSend("REQUEST1", "+967779999999", "SECRET123", "once", 0, 10));
+    }
+
+    @Test public void unknownOwnLineNeverAllowsAutomaticAcceptance() {
+        request("UNKNOWN01", "GRANT01");
+        SponsorStore.Entry g = grant("GRANT01", 5);
+        SponsorStore.Entry pending = store.find(SponsorStore.MESSAGE_IN, "UNKNOWN01", null);
+        pending.ownLineMatched = false;
+        store.put(pending);
+        assertFalse(store.beginMessageSend("UNKNOWN01", "+967771234567", "SECRET123", "auto", 0, 10));
+        assertEquals(SponsorStore.PENDING, store.find(SponsorStore.MESSAGE_IN, "UNKNOWN01", null).state);
+        assertEquals(0, store.find(SponsorStore.IN, "GRANT01", null).used);
+    }
+
+    @Test public void exposedDifferentOwnLineIsRejected() {
+        assertTrue(SponsorService.shouldRejectOwnLineNumber(SponsorService.OwnLineStatus.MISMATCH));
+        assertFalse(SponsorService.shouldRejectOwnLineNumber(SponsorService.OwnLineStatus.UNKNOWN));
+        assertFalse(SponsorService.shouldRejectOwnLineNumber(SponsorService.OwnLineStatus.MATCH));
+    }
+
+    @Test public void twoStoreInstancesReserveSameRequestOnlyOnceAcrossThreads() throws Exception {
+        request("THREAD01", "GRANT01");
+        SponsorStore second = new SponsorStore(context);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger successes = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable a = () -> {
+            ready.countDown();
+            try { start.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            if (store.beginMessageSend("THREAD01", "+967771234567", "SECRET123", "once", 0, 10)) successes.incrementAndGet();
+        };
+        Runnable b = () -> {
+            ready.countDown();
+            try { start.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            if (second.beginMessageSend("THREAD01", "+967771234567", "SECRET123", "once", 0, 10)) successes.incrementAndGet();
+        };
+        Thread firstThread = new Thread(a), secondThread = new Thread(b);
+        firstThread.start(); secondThread.start();
+        ready.await(); start.countDown();
+        firstThread.join(); secondThread.join();
+        assertEquals(1, successes.get());
     }
 
     @Test public void blockedSenderIsRecognized() {
