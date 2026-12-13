@@ -14,9 +14,13 @@ final class SponsorGrant {
         this.limit = limit; this.expiry = expiry; this.used = used; this.revoked = revoked;
     }
 
-    int remaining() { return Math.max(0, limit - used); }
+    int remaining() { return limit == 0 ? Integer.MAX_VALUE : Math.max(0, limit - used); }
 
     static int clampLimit(int requested) { return Math.max(1, Math.min(SponsorProtocol.MAX_MESSAGES, requested)); }
+
+    static boolean validMessageLimit(int requested) {
+        return requested >= 1 && requested <= SponsorProtocol.MAX_MESSAGES;
+    }
 
     static boolean samePhone(String a, String b) {
         String x = digits(a), y = digits(b);
@@ -38,7 +42,7 @@ final class SponsorGrant {
         if (!samePhone(sender, peer)) return BAD_SENDER;
         if (secret == null || !secret.equals(givenSecret)) return BAD_SECRET;
         if (now >= expiry) return EXPIRED;
-        if (used >= limit) return EXHAUSTED;
+        if (limit > 0 && used >= limit) return EXHAUSTED;
         if (!validRecipient(recipient)) return BAD_RECIPIENT;
         if (body == null || body.trim().isEmpty()) return EMPTY;
         return OK;
