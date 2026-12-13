@@ -140,6 +140,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         store.put(request);
         if (grant != null && grant.isActive(now)
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
+            grant = store.find(SponsorStore.IN, request.grantId, request.peer);
             sendDecisionForGrant(c, request, true, grant);
             notifyAutoAccepted(c, request);
             startSponsorSms(c, request);
@@ -328,6 +329,18 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
             android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
             if (nm != null) nm.notify(7300 + (request.id.hashCode() & 0x7fff), b.build());
         } catch (Exception e) { Log.e(TAG, "Unable to notify automatic sponsor send", e); }
+    }
+
+    static void blockMessage(Context c, String requestId) {
+        SponsorStore store = new SponsorStore(c);
+        SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, requestId, null);
+        if (request == null || !SponsorStore.PENDING.equals(request.state)) return;
+        request.state = SponsorStore.REJECTED;
+        store.put(request);
+        store.blockPeer(request.peer);
+        sendControl(c, request.peer, SponsorProtocol.messageDecision(
+                request.id, request.secret, false, -1, 0, 0));
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
     }
 
 private static void notifyMessageRequest(Context c, SponsorStore.Entry request) {
