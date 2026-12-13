@@ -14,8 +14,8 @@ final class SponsorGrant {
 
     /** Compare complete canonical Yemeni mobile numbers only. */
     static boolean samePhone(String a, String b) {
-        String x = normalizedDigits(a);
-        String y = normalizedDigits(b);
+        String x = identityKey(a);
+        String y = identityKey(b);
         return validIdentity(a, x) && validIdentity(b, y) && x.equals(y);
     }
 

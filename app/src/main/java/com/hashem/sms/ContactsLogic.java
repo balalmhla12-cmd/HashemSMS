@@ -25,10 +25,7 @@ final class ContactsLogic {
     }
 
     static String normalizeDigits(String input) {
-        if (input == null) return "";
-        String digits = input.replaceAll("[^0-9]", "");
-        if (digits.startsWith("00")) digits = digits.substring(2);
-        return digits;
+        return SponsorGrant.identityKey(input);
     }
 
     /** Identity matching must use the single canonical Yemeni mobile policy. */
