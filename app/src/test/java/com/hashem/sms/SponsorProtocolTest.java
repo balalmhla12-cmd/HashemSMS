@@ -57,6 +57,15 @@ public class SponsorProtocolTest {
         assertTrue(SponsorProtocol.newToken(6).matches("[A-Z0-9]{6}"));
     }
 
+    @Test public void phoneIdentityNormalizesSaudiNationalAndInternationalForms() {
+        assertTrue(SponsorGrant.samePhone("05 1234 5678", "+966512345678"));
+        assertTrue(SponsorGrant.samePhone("0512345678", "00966512345678"));
+        assertTrue(SponsorGrant.samePhone("+966512345678", "00966 512345678"));
+        assertFalse(SponsorGrant.samePhone("0512345678", "+966512345679"));
+        assertFalse(SponsorGrant.samePhone("+966512345678", "512345678"));
+        assertFalse(SponsorGrant.samePhone("+966512345678", "12345678"));
+    }
+
     @Test public void phoneIdentityRequiresExactNormalizedNumber() {
         assertTrue(SponsorGrant.samePhone("+967771234567", "00967771234567"));
         assertFalse(SponsorGrant.samePhone("+967771234567", "+967779999999"));
