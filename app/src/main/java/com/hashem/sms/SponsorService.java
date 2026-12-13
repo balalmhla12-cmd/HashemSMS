@@ -258,6 +258,8 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         }
         if ("count".equals(mode) && !SponsorGrant.validMessageLimit(count)) return false;
         if (!store.beginMessageSend(request.id, request.peer, request.secret, mode, count, now)) return false;
+        request = store.find(SponsorStore.MESSAGE_IN, request.id, request.peer);
+        if (request == null) return false;
         SponsorStore.Entry grant = store.find(SponsorStore.IN, request.grantId, request.peer);
         if ("once".equals(mode)) {
             request.grantId = "";
