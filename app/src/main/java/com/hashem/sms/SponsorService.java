@@ -491,7 +491,6 @@ static void expirePending(Context c) {
         }
         String requestId = SponsorProtocol.newToken(8);
         String wire = SponsorProtocol.messageRequest(requestId, grant.id, grant.secret, recipient.trim(), body);
-        if (!sendControl(c, grant.peer, wire)) return false;
         store.put(grant);
         SponsorStore.Entry request = new SponsorStore.Entry();
         request.role = SponsorStore.MESSAGE_OUT; request.id = requestId;
@@ -501,6 +500,14 @@ static void expirePending(Context c) {
         if (localMessageId > 0) request.localMessageId = localMessageId;
         else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة محمد");
         store.put(request);
+        if (!sendControl(c, grant.peer, wire)) {
+            request.state = "failed";
+            store.put(request);
+            if (request.localMessageId > 0)
+                new Db(c).status(request.localMessageId, "فشل إرسال الطلب (قد يكون الرصيد غير كافٍ)");
+            c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+            return false;
+        }
         SmsSending.postToast(c, "جارٍ إرسال طلب الموافقة إلى " + grant.peer + ". لن تُرسل الرسالة قبل الموافقة.", android.widget.Toast.LENGTH_LONG);
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
         return true;
