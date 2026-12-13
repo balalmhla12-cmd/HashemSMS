@@ -39,16 +39,18 @@ public class SponsorProtocolTest {
         assertEquals("مرحبا: كيف حالك؟\nالسطر الثاني", request.args[4]);
 
         SponsorProtocol.Msg accepted = SponsorProtocol.parse(
-                SponsorProtocol.messageDecision("REQ123", true));
+                SponsorProtocol.messageDecision("REQ123", "SECRET123", true, 10, Long.MAX_VALUE, 1));
         assertEquals(SponsorProtocol.MESSAGE_ACCEPT, accepted.type);
         assertEquals("REQ123", accepted.args[0]);
+        assertEquals("SECRET123", accepted.args[1]);
+        assertEquals("10", accepted.args[2]);
         SponsorProtocol.Msg rejected = SponsorProtocol.parse(
-                SponsorProtocol.messageDecision("REQ123", false));
+                SponsorProtocol.messageDecision("REQ123", "SECRET123", false, -1, 0, 0));
         assertEquals(SponsorProtocol.MESSAGE_REJECT, rejected.type);
         assertEquals("1", SponsorProtocol.parse(
-                SponsorProtocol.messageResult("REQ123", true)).args[1]);
+                SponsorProtocol.messageResult("REQ123", "SECRET123", true, 10, Long.MAX_VALUE, 1)).args[2]);
         assertEquals(SponsorProtocol.MESSAGE_EXPIRED,
-                SponsorProtocol.parse(SponsorProtocol.messageExpired("REQ123")).type);
+                SponsorProtocol.parse(SponsorProtocol.messageExpired("REQ123", "SECRET123")).type);
     }
 
     @Test public void perMessageRequestRejectsInvalidFields() {
@@ -78,6 +80,21 @@ public class SponsorProtocolTest {
     @Test public void sponsorOwnLineMustMatchUsingSamePhonePolicy() {
         assertTrue(SponsorGrant.samePhone("+967771234567", "00967771234567"));
         assertFalse(SponsorGrant.samePhone("+967771234567", "+967779999999"));
+    }
+
+    @Test public void permanentGrantHasNoLimitAndNeverExhausts() {
+        SponsorGrant g = new SponsorGrant("AB12CD", "+967771234567", "SEC123", 0,
+                Long.MAX_VALUE, 500, false);
+        assertEquals(Integer.MAX_VALUE, g.remaining());
+        assertEquals(SponsorGrant.OK, g.check("+967771234567", "SEC123",
+                "+967700000000", "hello", 100));
+    }
+
+    @Test public void fixedMessageLimitAcceptsOnlyOneThroughOneHundred() {
+        assertTrue(SponsorGrant.validMessageLimit(1));
+        assertTrue(SponsorGrant.validMessageLimit(100));
+        assertFalse(SponsorGrant.validMessageLimit(0));
+        assertFalse(SponsorGrant.validMessageLimit(101));
     }
 
     @Test public void limitIsClamped() {
