@@ -259,7 +259,8 @@ public class SponsorActivity extends Activity {
                 : SponsorStore.REVOKED.equals(e.state) ? R.string.sponsor_state_revoked : R.string.sponsor_state_ended;
         card.addView(txt(getString(R.string.sponsor_outgoing, e.peer, getString(stateRes)), 16));
         if (active) {
-            card.addView(note(getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
+            card.addView(note(e.limit == 0 ? "تصريح دائم بلا حد — " + e.used + " رسالة مستخدمة"
+                    : getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
             EditText to = field(getString(R.string.sponsor_recipient_hint), InputType.TYPE_CLASS_PHONE);
             EditText msg = field(getString(R.string.sponsor_message_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             card.addView(to);
