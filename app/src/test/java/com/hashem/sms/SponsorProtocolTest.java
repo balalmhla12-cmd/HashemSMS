@@ -47,6 +47,8 @@ public class SponsorProtocolTest {
         assertEquals(SponsorProtocol.MESSAGE_REJECT, rejected.type);
         assertEquals("1", SponsorProtocol.parse(
                 SponsorProtocol.messageResult("REQ123", true)).args[1]);
+        assertEquals(SponsorProtocol.MESSAGE_EXPIRED,
+                SponsorProtocol.parse(SponsorProtocol.messageExpired("REQ123")).type);
     }
 
     @Test public void perMessageRequestRejectsInvalidFields() {
@@ -71,6 +73,11 @@ public class SponsorProtocolTest {
         assertEquals(SponsorGrant.EXHAUSTED, g.check("+967771234567", "SEC123", "+967700000000", "hi", 10));
         g.revoked = true;
         assertEquals(SponsorGrant.REVOKED, g.check("+967771234567", "SEC123", "+967700000000", "hi", 10));
+    }
+
+    @Test public void sponsorOwnLineMustMatchUsingSamePhonePolicy() {
+        assertTrue(SponsorGrant.samePhone("+967771234567", "00967771234567"));
+        assertFalse(SponsorGrant.samePhone("+967771234567", "+967779999999"));
     }
 
     @Test public void limitIsClamped() {

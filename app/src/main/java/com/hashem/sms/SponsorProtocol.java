@@ -7,7 +7,7 @@ final class SponsorProtocol {
     static final String REQ = "HSMSREQ", ACC = "HSMSACC", REJ = "HSMSREJ",
             SEND = "HSMSSEND", RES = "HSMSRES", REV = "HSMSREV",
             MESSAGE_REQUEST = "HSMSMREQ", MESSAGE_ACCEPT = "HSMSMOK",
-            MESSAGE_REJECT = "HSMSMNO", MESSAGE_RESULT = "HSMSMRS";
+            MESSAGE_REJECT = "HSMSMNO", MESSAGE_RESULT = "HSMSMRS", MESSAGE_EXPIRED = "HSMSMEX";
     static final int MAX_MESSAGES = 100;
     static final long MAX_DURATION_MS = 24L * 60 * 60 * 1000;
     static final int MAX_REQUESTS_PER_DAY = 5;
@@ -45,6 +45,7 @@ final class SponsorProtocol {
     static String messageDecision(String requestId, boolean accepted) {
         return (accepted ? MESSAGE_ACCEPT : MESSAGE_REJECT) + ":" + requestId;
     }
+    static String messageExpired(String requestId) { return MESSAGE_EXPIRED + ":" + requestId; }
     static String messageResult(String requestId, boolean sent) {
         return MESSAGE_RESULT + ":" + requestId + ":" + (sent ? "1" : "0");
     }
@@ -66,7 +67,7 @@ final class SponsorProtocol {
             case SEND: fields = 4; break;
             case RES: fields = 3; break;
             case MESSAGE_REQUEST: fields = 5; break;
-            case MESSAGE_ACCEPT: case MESSAGE_REJECT: fields = 1; break;
+            case MESSAGE_ACCEPT: case MESSAGE_REJECT: case MESSAGE_EXPIRED: fields = 1; break;
             case MESSAGE_RESULT: fields = 2; break;
             default: return null;
         }

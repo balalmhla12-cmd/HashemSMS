@@ -5,8 +5,7 @@ public final class HashemSmsApp extends Application {
  @Override public void onCreate(){super.onCreate();
   registerActivityLifecycleCallbacks(new HashemUi(this));NotificationHelper.createChannel(this);
   // Prune expired approval history automatically whenever the app starts.
-  Approval711Store approvals = new Approval711Store(this);
-  approvals.close();
+  SponsorService.expirePending(this);
  }
  @Override public void onTrimMemory(int level){
   super.onTrimMemory(level);
