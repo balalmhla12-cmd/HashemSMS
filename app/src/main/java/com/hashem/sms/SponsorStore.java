@@ -13,9 +13,11 @@ final class SponsorStore {
     static final String PENDING = "pending", ACTIVE = "active", REJECTED = "rejected", REVOKED = "revoked";
     private static final String PREFS = "hashem_sponsor", KEY = "entries";
     private static final int MAX_ENTRIES = 200;
+    private static final Object LOCK = new Object();
 
     static final class Entry {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
+        boolean ownLineMatched;
         int limit, used; long expiry, created, localMessageId;
         SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
@@ -24,7 +26,8 @@ final class SponsorStore {
     private final SharedPreferences prefs;
     SponsorStore(Context c) { prefs = c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    synchronized ArrayList<Entry> all() {
+    ArrayList<Entry> all() {
+        synchronized (LOCK) {
         ArrayList<Entry> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(prefs.getString(KEY, "[]"));
@@ -36,13 +39,18 @@ final class SponsorStore {
                 e.grantId = o.optString("grantId"); e.recipient = o.optString("recipient"); e.body = o.optString("body");
                 e.limit = o.optInt("limit"); e.used = o.optInt("used");
                 e.expiry = o.optLong("expiry"); e.created = o.optLong("created"); e.localMessageId = o.optLong("localMessageId");
+                e.ownLineMatched = o.optBoolean("ownLineMatched", false);
                 out.add(e);
             }
         } catch (JSONException ignored) { }
         return out;
+    
+        }
     }
 
     private void save(ArrayList<Entry> list) {
+        (LOCK) {
+        synchronized (LOCK) {
         while (list.size() > MAX_ENTRIES) list.remove(0);
         JSONArray a = new JSONArray();
         try {
@@ -50,21 +58,30 @@ final class SponsorStore {
                 JSONObject o = new JSONObject();
                 o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
                         .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body).put("limit", e.limit).put("used", e.used)
-                        .put("expiry", e.expiry).put("created", e.created).put("localMessageId", e.localMessageId);
+                        .put("expiry", e.expiry).put("created", e.created).put("localMessageId", e.localMessageId)
+                        .put("ownLineMatched", e.ownLineMatched);
                 a.put(o);
             }
         } catch (JSONException ignored) { }
         prefs.edit().putString(KEY, a.toString()).apply();
+    
+        
+        }
+    }
     }
 
-    synchronized Entry find(String role, String id, String peer) {
+    Entry find(String role, String id, String peer) {
+        synchronized (LOCK) {
         for (Entry e : all()) {
             if (e.role.equals(role) && e.id.equals(id) && (peer == null || SponsorGrant.samePhone(e.peer, peer))) return e;
         }
         return null;
+    
+        }
     }
 
-    synchronized void put(Entry entry) {
+    void put(Entry entry) {
+        synchronized (LOCK) {
         ArrayList<Entry> list = all();
         for (int i = 0; i < list.size(); i++) {
             Entry e = list.get(i);
@@ -72,6 +89,8 @@ final class SponsorStore {
         }
         list.add(entry);
         save(list);
+    
+        }
     }
 
     synchronized void remove(String role, String id) {
@@ -81,7 +100,8 @@ final class SponsorStore {
     }
 
     /** Number of requests received from this sender in the last 24 hours. */
-    synchronized int incomingRequestsToday(String peer, long now) {
+    int incomingRequestsToday(String peer, long now) {
+        synchronized (LOCK) {
         int n = 0;
         for (Entry e : all()) {
             if ((IN.equals(e.role) || MESSAGE_IN.equals(e.role))
@@ -89,29 +109,38 @@ final class SponsorStore {
                     && now - e.created < SponsorProtocol.MAX_DURATION_MS) n++;
         }
         return n;
+    
+        }
     }
 
-    synchronized boolean isBlocked(String peer) {
+    boolean isBlocked(String peer) {
+        synchronized (LOCK) {
         for (Entry e : all()) if (BLOCKED.equals(e.role) && SponsorGrant.samePhone(e.peer, peer)) return true;
         return false;
+    
+        }
     }
 
-    synchronized void blockPeer(String peer) {
+    void blockPeer(String peer) {
+        synchronized (LOCK) {
         if (peer == null || peer.trim().isEmpty() || isBlocked(peer)) return;
         Entry e = new Entry(); e.role = BLOCKED; e.id = SponsorProtocol.newToken(8);
         e.peer = peer.trim(); e.state = REVOKED; e.created = System.currentTimeMillis(); put(e);
+    
+        }
     }
 
     /** Atomically reserves one request and, when applicable, one grant use. */
-    synchronized boolean beginMessageSend(String requestId, String peer, String secret,
+    boolean beginMessageSend(String requestId, String peer, String secret,
                                            String mode, int count, long now) {
+        synchronized (LOCK) {
         Entry request = find(MESSAGE_IN, requestId, peer);
         if (request == null || !PENDING.equals(request.state)
                 || !request.secret.equals(secret) || now >= request.expiry) return false;
         Entry grant = find(IN, request.grantId, peer);
         if (grant != null && !grant.secret.equals(secret)) return false;
         if ("auto".equals(mode)) {
-            if (grant == null || !grant.isActive(now)) return false;
+            if (!request.ownLineMatched || grant == null || !grant.isActive(now)) return false;
             grant.used++;
             put(grant);
         } else if ("always".equals(mode) || "count".equals(mode)) {
@@ -132,10 +161,13 @@ final class SponsorStore {
         request.state = "sending";
         put(request);
         return true;
+    
+        }
     }
 
     /** Completes a send once; a failed send restores the reserved grant use. */
-    synchronized boolean finishMessageSend(String requestId, String peer, boolean success) {
+    boolean finishMessageSend(String requestId, String peer, boolean success) {
+        synchronized (LOCK) {
         Entry request = find(MESSAGE_IN, requestId, peer);
         if (request == null || !"sending".equals(request.state)) return false;
         if (!success) {
@@ -148,11 +180,16 @@ final class SponsorStore {
         request.state = success ? "sent" : "failed";
         put(request);
         return true;
+    
+        }
     }
 
-    synchronized int pendingIncomingCount() {
+    int pendingIncomingCount() {
+        synchronized (LOCK) {
         int n = 0;
         for (Entry e : all()) if (IN.equals(e.role) && PENDING.equals(e.state)) n++;
         return n;
+    
+        }
     }
 }
