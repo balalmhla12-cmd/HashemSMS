@@ -42,12 +42,18 @@ final class SponsorProtocol {
     static String messageRequest(String requestId, String grantId, String secret, String recipient, String body) {
         return MESSAGE_REQUEST + ":" + requestId + ":" + grantId + ":" + secret + ":" + recipient + ":" + body;
     }
-    static String messageDecision(String requestId, boolean accepted) {
-        return (accepted ? MESSAGE_ACCEPT : MESSAGE_REJECT) + ":" + requestId;
+    static String messageDecision(String requestId, String secret, boolean accepted,
+                                  int limit, long expiry, int used) {
+        return (accepted ? MESSAGE_ACCEPT : MESSAGE_REJECT) + ":" + requestId + ":"
+                + secret + ":" + limit + ":" + expiry + ":" + used;
     }
-    static String messageExpired(String requestId) { return MESSAGE_EXPIRED + ":" + requestId; }
-    static String messageResult(String requestId, boolean sent) {
-        return MESSAGE_RESULT + ":" + requestId + ":" + (sent ? "1" : "0");
+    static String messageExpired(String requestId, String secret) {
+        return MESSAGE_EXPIRED + ":" + requestId + ":" + secret;
+    }
+    static String messageResult(String requestId, String secret, boolean sent,
+                                int limit, long expiry, int used) {
+        return MESSAGE_RESULT + ":" + requestId + ":" + secret + ":" + (sent ? "1" : "0")
+                + ":" + limit + ":" + expiry + ":" + used;
     }
 
     /** Parses the first line of a message; returns null if it is not a protocol message. */
@@ -67,8 +73,9 @@ final class SponsorProtocol {
             case SEND: fields = 4; break;
             case RES: fields = 3; break;
             case MESSAGE_REQUEST: fields = 5; break;
-            case MESSAGE_ACCEPT: case MESSAGE_REJECT: case MESSAGE_EXPIRED: fields = 1; break;
-            case MESSAGE_RESULT: fields = 2; break;
+            case MESSAGE_ACCEPT: case MESSAGE_REJECT: fields = 5; break;
+            case MESSAGE_EXPIRED: fields = 2; break;
+            case MESSAGE_RESULT: fields = 6; break;
             default: return null;
         }
         String[] parts = head.substring(colon + 1).split(":", fields);
@@ -82,7 +89,17 @@ final class SponsorProtocol {
             if (!parts[1].matches("[A-Z0-9]{4,12}") || !parts[2].matches("[A-Z0-9]{8,32}")
                     || !SponsorGrant.validRecipient(parts[3]) || parts[4].trim().isEmpty()) return null;
         }
-        if (MESSAGE_RESULT.equals(type) && !"0".equals(parts[1]) && !"1".equals(parts[1])) return null;
+        if (MESSAGE_ACCEPT.equals(type) || MESSAGE_REJECT.equals(type)) {
+            if (!parts[1].matches("[A-Z0-9]{8,32}")) return null;
+            try { Integer.parseInt(parts[2]); Long.parseLong(parts[3]); Integer.parseInt(parts[4]); }
+            catch (NumberFormatException ex) { return null; }
+        }
+        if (MESSAGE_EXPIRED.equals(type) && !parts[1].matches("[A-Z0-9]{8,32}")) return null;
+        if (MESSAGE_RESULT.equals(type)) {
+            if (!parts[1].matches("[A-Z0-9]{8,32}") || (!"0".equals(parts[2]) && !"1".equals(parts[2]))) return null;
+            try { Integer.parseInt(parts[3]); Long.parseLong(parts[4]); Integer.parseInt(parts[5]); }
+            catch (NumberFormatException ex) { return null; }
+        }
         return new Msg(type, parts);
     }
 
