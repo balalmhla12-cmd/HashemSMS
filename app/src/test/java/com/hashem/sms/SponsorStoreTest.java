@@ -90,6 +90,19 @@ public class SponsorStoreTest {
         assertFalse(store.beginMessageSend("REQUEST1", "+967771234567", "WRONGSEC", "once", 0, 10));
     }
 
+    @Test public void expiredRequestCannotBeReserved() {
+        request("REQUEST1", "GRANT01");
+        SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_IN, "REQUEST1", null);
+        e.expiry = 5;
+        store.put(e);
+        assertFalse(store.beginMessageSend("REQUEST1", "+967771234567", "SECRET123", "once", 0, 10));
+    }
+
+    @Test public void requestCannotBeReservedByAnotherSender() {
+        request("REQUEST1", "GRANT01");
+        assertFalse(store.beginMessageSend("REQUEST1", "+967779999999", "SECRET123", "once", 0, 10));
+    }
+
     @Test public void blockedSenderIsRecognized() {
         store.blockPeer("+967771234567");
         assertTrue(store.isBlocked("00967771234567"));
