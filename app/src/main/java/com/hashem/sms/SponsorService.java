@@ -242,8 +242,8 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
     }
 
     private static void startSponsorSms(Context c, SponsorStore.Entry request) {
-        int sub = c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE)
-                .getInt(SimPreferenceKey.forAddress(request.recipient), -1);
+        int sub = SimPreferenceKey.readSubscriptionId(
+                c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE), request.recipient, -1);
         boolean started = SmsSending.sendSmsInBackground(c, new Db(c), request.recipient,
                 request.body, "SPONSOR_MESSAGE_" + request.id, 15000, 16000, sub, false);
         if (!started) {
