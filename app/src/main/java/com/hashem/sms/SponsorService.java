@@ -208,7 +208,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
     private static void onMessageResult(Context c, SponsorStore store, String from,
                                         SponsorProtocol.Msg m) {
         SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, m.args[0], from);
-        if (e == null || (!SponsorStore.ACTIVE.equals(e.state) && !SponsorStore.PENDING.equals(e.state))
+        if (e == null || !SponsorStore.ACTIVE.equals(e.state)
                 || !e.secret.equals(m.args[1])) return;
         boolean success = "1".equals(m.args[2]);
         int limit, used; long expiry;
