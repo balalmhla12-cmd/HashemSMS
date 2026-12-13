@@ -12,12 +12,6 @@ public class SponsorProtocolTest {
         assertEquals("SEC123", a.args[3]);
     }
 
-    @Test public void sendKeepsColonsAndLinesInBody() {
-        SponsorProtocol.Msg m = SponsorProtocol.parse(SponsorProtocol.send("AB12CD", "SEC123", "+967771234567", "مرحبا: كيف\nالحال"));
-        assertEquals("+967771234567", m.args[2]);
-        assertEquals("مرحبا: كيف\nالحال", m.args[3]);
-    }
-
     @Test public void rejectsGarbage() {
         assertNull(SponsorProtocol.parse(null));
         assertNull(SponsorProtocol.parse("hello"));
@@ -63,31 +57,11 @@ public class SponsorProtocolTest {
         assertTrue(SponsorProtocol.newToken(6).matches("[A-Z0-9]{6}"));
     }
 
-    @Test public void policyChecks() {
-        SponsorGrant g = new SponsorGrant("AB12CD", "+967771234567", "SEC123", 2, 1000, 0, false);
-        assertEquals(SponsorGrant.OK, g.check("00967771234567", "SEC123", "+967700000000", "hi", 10));
-        assertEquals(SponsorGrant.BAD_SENDER, g.check("+967799999999", "SEC123", "+967700000000", "hi", 10));
-        assertEquals(SponsorGrant.BAD_SECRET, g.check("+967771234567", "X", "+967700000000", "hi", 10));
-        assertEquals(SponsorGrant.EXPIRED, g.check("+967771234567", "SEC123", "+967700000000", "hi", 1000));
-        assertEquals(SponsorGrant.BAD_RECIPIENT, g.check("+967771234567", "SEC123", "12", "hi", 10));
-        assertEquals(SponsorGrant.EMPTY, g.check("+967771234567", "SEC123", "+967700000000", " ", 10));
-        g.used = 2;
-        assertEquals(SponsorGrant.EXHAUSTED, g.check("+967771234567", "SEC123", "+967700000000", "hi", 10));
-        g.revoked = true;
-        assertEquals(SponsorGrant.REVOKED, g.check("+967771234567", "SEC123", "+967700000000", "hi", 10));
-    }
-
-    @Test public void sponsorOwnLineMustMatchUsingSamePhonePolicy() {
+    @Test public void phoneIdentityRequiresExactNormalizedNumber() {
         assertTrue(SponsorGrant.samePhone("+967771234567", "00967771234567"));
         assertFalse(SponsorGrant.samePhone("+967771234567", "+967779999999"));
-    }
-
-    @Test public void permanentGrantHasNoLimitAndNeverExhausts() {
-        SponsorGrant g = new SponsorGrant("AB12CD", "+967771234567", "SEC123", 0,
-                Long.MAX_VALUE, 500, false);
-        assertEquals(Integer.MAX_VALUE, g.remaining());
-        assertEquals(SponsorGrant.OK, g.check("+967771234567", "SEC123",
-                "+967700000000", "hello", 100));
+        assertFalse(SponsorGrant.samePhone("+967771234567", "7771234567"));
+        assertFalse(SponsorGrant.samePhone("+967771234567", "1234567"));
     }
 
     @Test public void fixedMessageLimitAcceptsOnlyOneThroughOneHundred() {

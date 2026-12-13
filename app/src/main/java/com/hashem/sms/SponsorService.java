@@ -28,8 +28,6 @@ final class SponsorService {
                 case SponsorProtocol.ACC: onAccepted(store, address, m, now); break;
                 case SponsorProtocol.REJ: setOutState(store, address, m.args[0], SponsorStore.REJECTED); break;
                 case SponsorProtocol.REV: setOutState(store, address, m.args[0], SponsorStore.REVOKED); break;
-                case SponsorProtocol.SEND: sendControl(context, address, SponsorProtocol.result(m.args[0], false, 0)); break;
-                case SponsorProtocol.RES: onResult(store, address, m); break;
                 case SponsorProtocol.MESSAGE_REQUEST: onMessageRequest(context, store, address, m, now); break;
                 case SponsorProtocol.MESSAGE_ACCEPT: case SponsorProtocol.MESSAGE_REJECT: onMessageDecision(context, store, address, m); break;
                 case SponsorProtocol.MESSAGE_EXPIRED: onMessageExpired(context, store, address, m); break;
@@ -66,43 +64,11 @@ final class SponsorService {
         store.put(e);
     }
 
-    private static void setMessageOutState(Context c, SponsorStore store, String from, String id, String state) {
-        SponsorStore.Entry e = store.find(SponsorStore.MESSAGE_OUT, id, from);
-        if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
-        e.state = state; store.put(e);
-        if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "انتهت مهلة موافقة الراعي");
-    }
-
     private static void setOutState(SponsorStore store, String from, String id, String state) {
         SponsorStore.Entry e = store.find(SponsorStore.OUT, id, from);
         if (e == null) return;
         e.state = state;
         store.put(e);
-    }
-
-    private static void onResult(SponsorStore store, String from, SponsorProtocol.Msg m) {
-        SponsorStore.Entry e = store.find(SponsorStore.OUT, m.args[0], from);
-        if (e == null) return;
-        try { e.used = Math.max(e.used, Integer.parseInt(m.args[2])); } catch (NumberFormatException ignored) { }
-        store.put(e);
-    }
-
-    private static void onRelay(Context c, SponsorStore store, String from, SponsorProtocol.Msg m, long now) {
-        SponsorStore.Entry e = store.find(SponsorStore.IN, m.args[0], from);
-        if (e == null || !SponsorStore.ACTIVE.equals(e.state)) return;
-        SponsorGrant g = e.grant();
-        int verdict = g.check(from, m.args[1], m.args[2], m.args[3], now);
-        if (verdict != SponsorGrant.OK) { sendControl(c, from, SponsorProtocol.result(e.id, false, e.used)); return; }
-        // Reserve the slot first so a retry or duplicate delivery cannot exceed the limit.
-        e.used++;
-        store.put(e);
-        String text = m.args[3].trim() + "\n" + c.getString(R.string.sponsor_footer);
-        Db db = new Db(c);
-        int sub = c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE)
-                .getInt(SimPreferenceKey.forAddress(m.args[2]), -1);
-        boolean started = SmsSending.sendSmsInBackground(c, db, m.args[2].trim(), text, "SPONSOR", 13000, 14000, sub, false);
-        if (!started) { e.used--; store.put(e); }
-        sendControl(c, from, SponsorProtocol.result(e.id, started, e.used));
     }
 
     /** Sends a protocol message directly, without saving it as a conversation message. */
@@ -196,7 +162,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         }
         store.put(e);
         if (e.localMessageId > 0)
-            new Db(c).status(e.localMessageId, accepted ? "وافق محمد؛ جارٍ الإرسال" : "رفض محمد");
+            new Db(c).status(e.localMessageId, accepted ? "وافق " + from + "؛ جارٍ الإرسال" : "رفض " + from);
     }
 
     private static void onMessageExpired(Context c, SponsorStore store, String from,
@@ -238,7 +204,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         e.state = success ? "sent" : "failed";
         store.put(e);
         if (e.localMessageId > 0)
-            new Db(c).status(e.localMessageId, success ? "تم الإرسال على حساب محمد" : "فشل الإرسال من هاتف محمد");
+            new Db(c).status(e.localMessageId, success ? "تم الإرسال على حساب " + from : "فشل الإرسال من هاتف " + from);
     }
 
     static boolean decideMessage(Context c, String requestId, boolean approve, String mode, int count) {
@@ -498,7 +464,7 @@ static void expirePending(Context c) {
         request.recipient = recipient.trim(); request.body = body; request.state = SponsorStore.PENDING;
         request.created = now; request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
         if (localMessageId > 0) request.localMessageId = localMessageId;
-        else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة محمد");
+        else request.localMessageId = new Db(c).addMessage(recipient.trim(), body, "out", "بانتظار موافقة " + grant.peer);
         store.put(request);
         if (!sendControl(c, grant.peer, wire)) {
             request.state = "failed";
@@ -592,15 +558,4 @@ static void expirePending(Context c) {
         sendControl(c, e.peer, SponsorProtocol.revoke(e.id));
     }
 
-    /** Requester side: relay one message through the sponsor's account. */
-    static boolean relay(Context c, String id, String recipient, String body) {
-        SponsorStore store = new SponsorStore(c);
-        SponsorStore.Entry e = store.find(SponsorStore.OUT, id, null);
-        long now = System.currentTimeMillis();
-        if (e == null || !e.isActive(now) || !SponsorGrant.validRecipient(recipient) || body == null || body.trim().isEmpty()) return false;
-        e.used++;
-        store.put(e);
-        sendControl(c, e.peer, SponsorProtocol.send(e.id, e.secret, recipient.trim(), body.trim()));
-        return true;
-    }
 }

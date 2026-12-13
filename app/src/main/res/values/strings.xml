@@ -181,12 +181,7 @@
     <string name="sponsor_state_rejected">مرفوض</string>
     <string name="sponsor_state_revoked">أُلغي</string>
     <string name="sponsor_state_ended">انتهى</string>
-    <string name="sponsor_recipient_hint">رقم المستلم</string>
-    <string name="sponsor_message_hint">نص الرسالة</string>
-    <string name="sponsor_relay">إرسال على حسابه</string>
-    <string name="sponsor_relay_sent">أُرسلت الرسالة إلى صاحب الحساب لتنفيذها</string>
     <string name="sponsor_remove">حذف من القائمة</string>
-    <string name="sponsor_footer">— أُرسلت عبر خدمة «راسل على حسابي» من هاتف هذا الرقم نيابةً عن صديق</string>
     <string name="sponsor_notif_title">طلب «راسل على حسابي»</string>
     <string name="sponsor_notif_text">%1$s يطلب الإرسال على حسابك</string>
 </resources>

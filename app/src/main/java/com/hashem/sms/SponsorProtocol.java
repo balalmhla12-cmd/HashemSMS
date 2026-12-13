@@ -5,7 +5,7 @@ import java.security.SecureRandom;
 /** SMS wire format for "message on my account". Pure Java, no Android dependencies. */
 final class SponsorProtocol {
     static final String REQ = "HSMSREQ", ACC = "HSMSACC", REJ = "HSMSREJ",
-            SEND = "HSMSSEND", RES = "HSMSRES", REV = "HSMSREV",
+            REV = "HSMSREV",
             MESSAGE_REQUEST = "HSMSMREQ", MESSAGE_ACCEPT = "HSMSMOK",
             MESSAGE_REJECT = "HSMSMNO", MESSAGE_RESULT = "HSMSMRS", MESSAGE_EXPIRED = "HSMSMEX";
     static final int MAX_MESSAGES = 100;
@@ -32,10 +32,6 @@ final class SponsorProtocol {
         return ACC + ":" + id + ":" + count + ":" + expiry + ":" + secret;
     }
     static String reject(String id) { return REJ + ":" + id; }
-    static String send(String id, String secret, String recipient, String body) {
-        return SEND + ":" + id + ":" + secret + ":" + recipient + ":" + body;
-    }
-    static String result(String id, boolean ok, int used) { return RES + ":" + id + ":" + (ok ? "1" : "0") + ":" + used; }
     static String revoke(String id) { return REV + ":" + id; }
 
     /** One SMS awaiting the sponsor's explicit decision; body is the final field. */
@@ -61,7 +57,7 @@ final class SponsorProtocol {
         if (body == null) return null;
         String text = body.trim();
         int nl = text.indexOf('\n');
-        String head = nl >= 0 && !text.startsWith(SEND) && !text.startsWith(MESSAGE_REQUEST) ? text.substring(0, nl).trim() : text;
+        String head = nl >= 0 && !text.startsWith(MESSAGE_REQUEST) ? text.substring(0, nl).trim() : text;
         int colon = head.indexOf(':');
         if (colon <= 0) return null;
         String type = head.substring(0, colon);
@@ -70,8 +66,6 @@ final class SponsorProtocol {
             case REQ: fields = 2; break;
             case ACC: fields = 4; break;
             case REJ: case REV: fields = 1; break;
-            case SEND: fields = 4; break;
-            case RES: fields = 3; break;
             case MESSAGE_REQUEST: fields = 5; break;
             case MESSAGE_ACCEPT: case MESSAGE_REJECT: fields = 5; break;
             case MESSAGE_EXPIRED: fields = 2; break;
@@ -81,7 +75,7 @@ final class SponsorProtocol {
         String[] parts = head.substring(colon + 1).split(":", fields);
         if (parts.length != fields) return null;
         for (int i = 0; i < parts.length; i++) {
-            if (i < fields - 1 || (!SEND.equals(type) && !MESSAGE_REQUEST.equals(type))) parts[i] = parts[i].trim();
+            if (i < fields - 1 || !MESSAGE_REQUEST.equals(type)) parts[i] = parts[i].trim();
             if (parts[i].isEmpty()) return null;
         }
         if (!parts[0].matches("[A-Z0-9]{4,12}")) return null;

@@ -19,7 +19,6 @@ final class SponsorStore {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
         boolean ownLineMatched;
         int limit, used; long expiry, created, localMessageId;
-        SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
     }
 

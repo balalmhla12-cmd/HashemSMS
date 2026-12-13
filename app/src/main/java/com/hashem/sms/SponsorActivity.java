@@ -261,17 +261,7 @@ public class SponsorActivity extends Activity {
         if (active) {
             card.addView(note(e.limit == 0 ? "تصريح دائم بلا حد — " + e.used + " رسالة مستخدمة"
                     : getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
-            EditText to = field(getString(R.string.sponsor_recipient_hint), InputType.TYPE_CLASS_PHONE);
-            EditText msg = field(getString(R.string.sponsor_message_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-            card.addView(to);
-            card.addView(msg);
-            Button send = button(getString(R.string.sponsor_relay));
-            send.setOnClickListener(v -> {
-                boolean ok = SponsorService.relay(this, e.id, to.getText().toString(), msg.getText().toString());
-                Toast.makeText(this, ok ? R.string.sponsor_relay_sent : R.string.sponsor_invalid_input, Toast.LENGTH_SHORT).show();
-                if (ok) render();
-            });
-            card.addView(send);
+            card.addView(note("التصريح محفوظ؛ استخدم *711 لإرسال طلب الرسالة عبر المسار المعتمد."));
         } else {
             Button del = button(getString(R.string.sponsor_remove));
             del.setOnClickListener(v -> { new SponsorStore(this).remove(SponsorStore.OUT, e.id); render(); });
