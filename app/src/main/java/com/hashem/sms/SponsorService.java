@@ -276,7 +276,10 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
                 .getInt(SimPreferenceKey.forAddress(request.recipient), -1);
         boolean started = SmsSending.sendSmsInBackground(c, new Db(c), request.recipient,
                 request.body, "SPONSOR_MESSAGE_" + request.id, 15000, 16000, sub, false);
-        if (!started) onSponsorSmsFinal(c, request.id, false);
+        if (!started) {
+            new Db(c).removeSponsorSelfOutgoing(c, request.recipient, request.body, true);
+            onSponsorSmsFinal(c, request.id, false);
+        }
     }
 
     static void onSponsorSmsFinal(Context c, String requestId, boolean success) {
