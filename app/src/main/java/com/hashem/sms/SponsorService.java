@@ -110,8 +110,9 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
                                           SponsorProtocol.Msg m, long now) {
         if (store.find(SponsorStore.MESSAGE_IN, m.args[0], from) != null) return;
         String requestId = m.args[0], grantId = m.args[1], secret = m.args[2];
+        OwnLineStatus ownLineStatus = isOwnLineNumber(c, m.args[3]);
         if (store.isBlocked(from) || !SponsorGrant.validRecipient(from)
-                || !SponsorGrant.validRecipient(m.args[3]) || !isOwnLineNumber(c, m.args[3])
+                || !SponsorGrant.validRecipient(m.args[3]) || ownLineStatus == OwnLineStatus.MISMATCH
                 || m.args[4].trim().isEmpty()) {
             sendControl(c, from, SponsorProtocol.messageDecision(requestId, secret, false, -1, 0, 0));
             return;
@@ -136,9 +137,10 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         request.role = SponsorStore.MESSAGE_IN; request.id = requestId; request.peer = from;
         request.grantId = grantId; request.secret = secret; request.recipient = m.args[3];
         request.body = m.args[4]; request.state = SponsorStore.PENDING; request.created = now;
+        request.ownLineMatched = ownLineStatus == OwnLineStatus.MATCH;
         request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
         store.put(request);
-        if (grant != null && grant.isActive(now)
+        if (ownLineStatus == OwnLineStatus.MATCH && grant != null && grant.isActive(now)
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
             grant = store.find(SponsorStore.IN, request.grantId, request.peer);
             sendDecisionForGrant(c, request, true, grant);
@@ -399,14 +401,20 @@ static void expirePending(Context c) {
         }
     }
 
+    enum OwnLineStatus { MATCH, MISMATCH, UNKNOWN }
+
+    static boolean shouldRejectOwnLineNumber(OwnLineStatus status) {
+        return status == OwnLineStatus.MISMATCH;
+    }
+
     @SuppressLint("HardwareIds")
-    private static boolean isOwnLineNumber(Context c, String recipient) {
-        if (!SponsorGrant.validRecipient(recipient)) return false;
+    static OwnLineStatus isOwnLineNumber(Context c, String recipient) {
+        if (!SponsorGrant.validRecipient(recipient)) return OwnLineStatus.MISMATCH;
         boolean canReadSms = c.checkSelfPermission(android.Manifest.permission.READ_SMS)
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
         boolean canReadPhone = c.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if (!canReadSms && !canReadPhone) return false;
+        if (!canReadSms && !canReadPhone) return OwnLineStatus.UNKNOWN;
         try {
             java.util.HashSet<String> ownNumbers = new java.util.HashSet<>();
             TelephonyManager manager = c.getSystemService(TelephonyManager.class);
@@ -444,12 +452,13 @@ static void expirePending(Context c) {
                     Log.d(TAG, "Active SIM numbers unavailable; retaining other verified numbers", e);
                 }
             }
-            for (String own : ownNumbers) if (SponsorGrant.samePhone(recipient, own)) return true;
+            if (ownNumbers.isEmpty()) return OwnLineStatus.UNKNOWN;
+            for (String own : ownNumbers) if (SponsorGrant.samePhone(recipient, own)) return OwnLineStatus.MATCH;
             Log.w(TAG, "Sponsor recipient did not match any number exposed by this device's active SIMs");
-            return false;
+            return OwnLineStatus.MISMATCH;
         } catch (RuntimeException e) {
-            Log.w(TAG, "Unable to verify sponsor own-line recipient; rejecting request", e);
-            return false;
+            Log.w(TAG, "Unable to verify sponsor own-line recipient", e);
+            return OwnLineStatus.UNKNOWN;
         }
     }
 
