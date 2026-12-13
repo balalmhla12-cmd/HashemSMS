@@ -26,6 +26,35 @@ public class SimPreferenceKeyTest {
     }
 
     @Test
+    public void readsLegacyYemeniSimPreferenceWithoutDeletingIt() {
+        Context context = org.robolectric.RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = context.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE);
+        preferences.edit().clear().commit();
+        String address = "0771234567";
+        String oldKey = "preferred_sms_subscription_" + PhoneNumberUtils.normalizeNumber(address);
+        preferences.edit().putInt(oldKey, 3).commit();
+
+        assertEquals(3, SimPreferenceKey.readSubscriptionId(preferences, address, -1));
+        assertTrue(preferences.contains(oldKey));
+        assertEquals(3, preferences.getInt(oldKey, -1));
+    }
+
+    @Test
+    public void canonicalSimPreferenceTakesPriorityOverLegacyValue() {
+        Context context = org.robolectric.RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = context.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE);
+        preferences.edit().clear().commit();
+        String address = "0771234567";
+        preferences.edit()
+                .putInt(SimPreferenceKey.legacyForAddress(address), 2)
+                .putInt(SimPreferenceKey.forAddress(address), 5)
+                .commit();
+
+        assertEquals(5, SimPreferenceKey.readSubscriptionId(preferences, address, -1));
+        assertTrue(preferences.contains(SimPreferenceKey.legacyForAddress(address)));
+    }
+
+    @Test
     public void nullAndEmptyAddressDoNotThrow() {
         assertEquals(
                 SimPreferenceKey.forAddress(null),

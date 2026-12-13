@@ -84,6 +84,45 @@ public class SponsorStoreTest {
         assertNull(store.find(SponsorStore.IN, "GRANT01", null));
     }
 
+    @Test public void countBoundaryOneAndOneHundredIncludesCurrentMessage() {
+        request("COUNT001", "GRANT001");
+        assertTrue(store.beginMessageSend("COUNT001", "+967771234567", "SECRET123", "count", 1, 10));
+        SponsorStore.Entry one = store.find(SponsorStore.IN, "GRANT001", null);
+        assertEquals(1, one.limit);
+        assertEquals(1, one.used);
+        assertFalse(one.isActive(11));
+
+        request("COUNT100", "GRANT100");
+        assertTrue(store.beginMessageSend("COUNT100", "+967771234567", "SECRET123", "count", 100, 12));
+        SponsorStore.Entry hundred = store.find(SponsorStore.IN, "GRANT100", null);
+        assertEquals(100, hundred.limit);
+        assertEquals(1, hundred.used);
+        assertTrue(hundred.isActive(13));
+    }
+
+    @Test public void automaticAcceptanceRequiresTheMatchingGrantSecret() {
+        request("AUTOSEC1", "GRANTSEC");
+        grant("GRANTSEC", 5);
+        SponsorStore.Entry grant = store.find(SponsorStore.IN, "GRANTSEC", null);
+        grant.secret = "OTHERSEC";
+        store.put(grant);
+
+        assertFalse(store.beginMessageSend("AUTOSEC1", "+967771234567", "SECRET123", "auto", 0, 10));
+        assertEquals(0, store.find(SponsorStore.IN, "GRANTSEC", null).used);
+        assertEquals(SponsorStore.PENDING,
+                store.find(SponsorStore.MESSAGE_IN, "AUTOSEC1", null).state);
+    }
+
+    @Test public void permanentGrantCanBeRevoked() {
+        request("ALWAYS01", "GRANTALW");
+        assertTrue(store.beginMessageSend("ALWAYS01", "+967771234567", "SECRET123", "always", 0, 10));
+        SponsorStore.Entry grant = store.find(SponsorStore.IN, "GRANTALW", null);
+        assertEquals(0, grant.limit);
+        grant.state = SponsorStore.REVOKED;
+        store.put(grant);
+        assertFalse(store.find(SponsorStore.IN, "GRANTALW", null).isActive(11));
+    }
+
     @Test public void invalidCountAndWrongSecretAreRejected() {
         request("REQUEST1", "GRANT01");
         assertFalse(store.beginMessageSend("REQUEST1", "+967771234567", "SECRET123", "count", 101, 10));

@@ -268,7 +268,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
     }
 
-    private static void ensureIncomingMessage(Context c, SponsorStore store, SponsorStore.Entry request) {
+    private static synchronized void ensureIncomingMessage(Context c, SponsorStore store, SponsorStore.Entry request) {
         if (request.localMessageId > 0) return;
         Db db = new Db(c);
         long localId = db.addMessageAt(request.peer, request.body, "in", "received", System.currentTimeMillis());
