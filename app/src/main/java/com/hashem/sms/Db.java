@@ -166,6 +166,21 @@ public class Db extends SQLiteOpenHelper{
   }catch(Exception e){Log.e("HashemSMS","Failed to write outgoing SMS to Android SMS provider",e);}
   finally{try{if(c!=null)c.close();}finally{PROVIDER_SYNC_LOCK.unlock();}}
  }
+ public void removeSponsorSelfOutgoing(Context context,long id){
+  PROVIDER_SYNC_LOCK.lock();Cursor c=null;
+  try{
+   c=getReadableDatabase().query("messages",new String[]{"provider_id"},"id=? AND type='out'",
+           new String[]{String.valueOf(id)},null,null,null);
+   if(!c.moveToFirst())return;
+   long providerId=c.getLong(0);c.close();c=null;
+   if(providerId>0)try{
+    context.getContentResolver().delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI,String.valueOf(providerId)),null,null);
+   }catch(Exception e){Log.e("HashemSMS","Failed to remove sponsor self-addressed SMS from Android provider",e);}
+   if(getWritableDatabase().delete("messages","id=? AND type='out'",new String[]{String.valueOf(id)})>0)
+    ConversationListCache.invalidateAll();
+  }catch(Exception e){Log.e("HashemSMS","Failed to remove sponsor self-addressed outgoing copy",e);}
+  finally{try{if(c!=null)c.close();}finally{PROVIDER_SYNC_LOCK.unlock();}}
+ }
  public void removeSponsorSelfOutgoing(Context context,String address,String body,boolean failedOnly){
   PROVIDER_SYNC_LOCK.lock();Cursor c=null;
   try{
