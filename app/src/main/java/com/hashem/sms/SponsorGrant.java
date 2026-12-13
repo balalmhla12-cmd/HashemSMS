@@ -16,7 +16,20 @@ final class SponsorGrant {
     static boolean samePhone(String a, String b) {
         String x = normalizedDigits(a);
         String y = normalizedDigits(b);
-        return x.matches("9677[0-9]{8}") && x.equals(y);
+        return validIdentity(a, x) && validIdentity(b, y) && x.equals(y);
+    }
+
+    /** Stable full-number key for contact identity; never performs suffix matching. */
+    static String identityKey(String value) {
+        return normalizedDigits(value);
+    }
+
+    private static boolean validIdentity(String original, String normalized) {
+        if (normalized.matches("9677[0-9]{8}")) return true;
+        String raw = digits(original);
+        boolean explicitInternational = (original != null && original.trim().startsWith("+"))
+                || raw.startsWith("00") || raw.startsWith("967");
+        return explicitInternational && normalized.length() >= 10 && normalized.length() <= 15;
     }
 
     private static String normalizedDigits(String value) {

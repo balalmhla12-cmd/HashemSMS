@@ -67,6 +67,8 @@ public class SponsorProtocolTest {
         assertFalse(SponsorGrant.samePhone("771234567", "12345678"));
         assertFalse(SponsorGrant.samePhone("771234567", "0555123456"));
         assertFalse(SponsorGrant.samePhone("96777123456", "96777123456"));
+        assertTrue(SponsorGrant.samePhone("+12025550123", "0012025550123"));
+        assertFalse(SponsorGrant.samePhone("2025550123", "2025550123"));
     }
 
     @Test public void phoneIdentityRequiresExactNormalizedNumber() {
