@@ -1,5 +1,6 @@
 package com.hashem.sms;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -268,8 +269,11 @@ static void expirePending(Context c) {
         }
     }
 
+    @SuppressLint("HardwareIds")
     private static boolean isOwnLineNumber(Context c, String recipient) {
-        if (!SponsorGrant.validRecipient(recipient)) return false;
+        if (!SponsorGrant.validRecipient(recipient)
+                || c.checkSelfPermission(android.Manifest.permission.READ_SMS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         try {
             TelephonyManager manager = c.getSystemService(TelephonyManager.class);
             if (manager == null) return false;
