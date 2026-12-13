@@ -260,6 +260,8 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         if (!store.beginMessageSend(request.id, request.peer, request.secret, mode, count, now)) return false;
         SponsorStore.Entry grant = store.find(SponsorStore.IN, request.grantId, request.peer);
         if ("once".equals(mode)) {
+            request.grantId = "";
+            store.put(request);
             sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, request.secret, true, -1, 0, 0));
         } else {
             sendDecisionForGrant(c, request, true, grant);
