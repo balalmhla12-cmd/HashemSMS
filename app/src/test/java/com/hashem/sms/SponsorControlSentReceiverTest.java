@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.database.Cursor;
 import android.os.Bundle;
+import android.os.Looper;
+import org.robolectric.Shadows;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -42,6 +44,7 @@ public class SponsorControlSentReceiverTest {
                     .putExtra("partIndex", 0);
             context.sendOrderedBroadcast(callback, null, null, null,
                     Activity.RESULT_CANCELED, null, (Bundle) null);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
 
             SponsorStore.Entry failed = new SponsorStore(context)
                     .find(SponsorStore.MESSAGE_OUT, "REQUEST1", null);
