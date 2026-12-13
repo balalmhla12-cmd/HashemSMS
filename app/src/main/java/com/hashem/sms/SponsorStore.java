@@ -67,7 +67,6 @@ final class SponsorStore {
         
         }
     }
-    }
 
     Entry find(String role, String id, String peer) {
         synchronized (LOCK) {
