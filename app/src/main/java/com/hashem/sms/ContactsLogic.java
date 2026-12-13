@@ -31,13 +31,9 @@ final class ContactsLogic {
         return digits;
     }
 
+    /** Identity matching must use the single canonical Yemeni mobile policy. */
     static boolean matchesNumber(String first, String second) {
-        String a = normalizeDigits(first);
-        String b = normalizeDigits(second);
-        if (a.isEmpty() || b.isEmpty()) return false;
-        if (a.equals(b)) return true;
-        return a.length() >= 9 && b.length() >= 9
-                && a.regionMatches(a.length() - 9, b, b.length() - 9, 9);
+        return SponsorGrant.samePhone(first, second);
     }
 
     static List<String> deduplicateNumbers(List<String> numbers) {
