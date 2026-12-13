@@ -275,7 +275,7 @@ static void expirePending(Context c) {
             if (manager == null) return false;
             String own = manager.getLine1Number();
             return SponsorGrant.samePhone(recipient, own);
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Log.w(TAG, "Unable to verify sponsor own-line recipient; rejecting request", e);
             return false;
         }
