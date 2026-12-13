@@ -62,6 +62,7 @@ public class SmsReceiver extends BroadcastReceiver {
         String body = text.toString();
         if (Approval711Service.handleIncoming(context, address, body)) return;
         if (SponsorService.handleIncoming(context, address, body)) return;
+        if (SponsorService.consumeOwnSponsorSms(context, address, body)) return;
         if (address == null || body.isEmpty()) {
             Log.e(TAG, "Incoming SMS missing sender address or message body");
             return;
