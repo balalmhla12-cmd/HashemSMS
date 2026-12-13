@@ -112,7 +112,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         String requestId = m.args[0], grantId = m.args[1], secret = m.args[2];
         OwnLineStatus ownLineStatus = isOwnLineNumber(c, m.args[3]);
         if (store.isBlocked(from) || !SponsorGrant.validRecipient(from)
-                || !SponsorGrant.validRecipient(m.args[3]) || ownLineStatus == OwnLineStatus.MISMATCH
+                || !SponsorGrant.validRecipient(m.args[3]) || shouldRejectOwnLineNumber(ownLineStatus)
                 || m.args[4].trim().isEmpty()) {
             sendControl(c, from, SponsorProtocol.messageDecision(requestId, secret, false, -1, 0, 0));
             return;
