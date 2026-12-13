@@ -271,14 +271,52 @@ static void expirePending(Context c) {
 
     @SuppressLint("HardwareIds")
     private static boolean isOwnLineNumber(Context c, String recipient) {
-        if (!SponsorGrant.validRecipient(recipient)
-                || c.checkSelfPermission(android.Manifest.permission.READ_SMS)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        if (!SponsorGrant.validRecipient(recipient)) return false;
+        boolean canReadSms = c.checkSelfPermission(android.Manifest.permission.READ_SMS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean canReadPhone = c.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!canReadSms && !canReadPhone) return false;
         try {
+            java.util.HashSet<String> ownNumbers = new java.util.HashSet<>();
             TelephonyManager manager = c.getSystemService(TelephonyManager.class);
-            if (manager == null) return false;
-            String own = manager.getLine1Number();
-            return SponsorGrant.samePhone(recipient, own);
+            if (manager != null) {
+                try {
+                    String line = manager.getLine1Number();
+                    if (SponsorGrant.validRecipient(line)) ownNumbers.add(line);
+                } catch (RuntimeException e) {
+                    Log.d(TAG, "Default line number unavailable; checking active SIM records", e);
+                }
+            }
+            if (canReadPhone) {
+                try {
+                    android.telephony.SubscriptionManager subscriptions =
+                            c.getSystemService(android.telephony.SubscriptionManager.class);
+                    if (subscriptions != null) {
+                        java.util.List<android.telephony.SubscriptionInfo> active =
+                                subscriptions.getActiveSubscriptionInfoList();
+                        if (active != null) for (android.telephony.SubscriptionInfo info : active) {
+                            if (info == null) continue;
+                            String number = info.getNumber();
+                            if (SponsorGrant.validRecipient(number)) ownNumbers.add(number);
+                            try {
+                                if (manager != null) {
+                                    String perSim = manager.createForSubscriptionId(info.getSubscriptionId())
+                                            .getLine1Number();
+                                    if (SponsorGrant.validRecipient(perSim)) ownNumbers.add(perSim);
+                                }
+                            } catch (RuntimeException e) {
+                                Log.d(TAG, "SIM line number unavailable for subscription " + info.getSubscriptionId(), e);
+                            }
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    Log.d(TAG, "Active SIM numbers unavailable; retaining other verified numbers", e);
+                }
+            }
+            for (String own : ownNumbers) if (SponsorGrant.samePhone(recipient, own)) return true;
+            Log.w(TAG, "Sponsor recipient did not match any number exposed by this device's active SIMs");
+            return false;
         } catch (RuntimeException e) {
             Log.w(TAG, "Unable to verify sponsor own-line recipient; rejecting request", e);
             return false;
