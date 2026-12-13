@@ -18,7 +18,7 @@ final class SponsorStore {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
         int limit, used; long expiry, created, localMessageId;
         SponsorGrant grant() { return new SponsorGrant(id, peer, secret, limit, expiry, used, REVOKED.equals(state)); }
-        boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && used < limit; }
+        boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
     }
 
     private final SharedPreferences prefs;
@@ -84,7 +84,9 @@ final class SponsorStore {
     synchronized int incomingRequestsToday(String peer, long now) {
         int n = 0;
         for (Entry e : all()) {
-            if (IN.equals(e.role) && SponsorGrant.samePhone(e.peer, peer) && now - e.created < SponsorProtocol.MAX_DURATION_MS) n++;
+            if ((IN.equals(e.role) || MESSAGE_IN.equals(e.role))
+                    && SponsorGrant.samePhone(e.peer, peer)
+                    && now - e.created < SponsorProtocol.MAX_DURATION_MS) n++;
         }
         return n;
     }
