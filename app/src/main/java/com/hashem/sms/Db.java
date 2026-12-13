@@ -166,6 +166,25 @@ public class Db extends SQLiteOpenHelper{
   }catch(Exception e){Log.e("HashemSMS","Failed to write outgoing SMS to Android SMS provider",e);}
   finally{try{if(c!=null)c.close();}finally{PROVIDER_SYNC_LOCK.unlock();}}
  }
+ public void removeSponsorSelfOutgoing(Context context,String address,String body,boolean failedOnly){
+  PROVIDER_SYNC_LOCK.lock();Cursor c=null;
+  try{
+   String where="address=? AND body=? AND type='out'";
+   if(failedOnly)where+=" AND (status='لم يتم الإرسال' OR status='فشل' OR status='failed')";
+   c=getReadableDatabase().query("messages",new String[]{"id","provider_id"},where,
+           new String[]{address,body},null,null,"ts DESC","1");
+   if(!c.moveToFirst())return;
+   long id=c.getLong(0),providerId=c.getLong(1);
+   c.close();c=null;
+   if(providerId>0){
+    try{context.getContentResolver().delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI,String.valueOf(providerId)),null,null);}
+    catch(Exception e){Log.e("HashemSMS","Failed to remove sponsor self-addressed SMS from Android provider",e);}
+   }
+   if(getWritableDatabase().delete("messages","id=? AND type='out'",new String[]{String.valueOf(id)})>0)
+    ConversationListCache.invalidateAll();
+  }catch(Exception e){Log.e("HashemSMS","Failed to remove sponsor self-addressed outgoing copy",e);}
+  finally{try{if(c!=null)c.close();}finally{PROVIDER_SYNC_LOCK.unlock();}}
+ }
  public void updateSystemProviderStatus(Context context,long id,boolean success){
   PROVIDER_SYNC_LOCK.lock();Cursor c=null;
   try{c=getReadableDatabase().query("messages",new String[]{"provider_id"},"id=?",new String[]{String.valueOf(id)},null,null,null);if(!c.moveToFirst())return;long providerId=c.getLong(0);if(providerId<=0)return;ContentValues v=new ContentValues();v.put(Telephony.Sms.TYPE,success?Telephony.Sms.MESSAGE_TYPE_SENT:Telephony.Sms.MESSAGE_TYPE_FAILED);int changed=context.getContentResolver().update(Uri.parse("content://sms/"+providerId),v,null,null);if(changed==0)Log.e("HashemSMS","No Android SMS provider row updated for provider_id="+providerId);}
