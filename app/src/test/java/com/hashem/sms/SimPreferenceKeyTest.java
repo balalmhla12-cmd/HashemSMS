@@ -17,6 +17,15 @@ public class SimPreferenceKeyTest {
     }
 
     @Test
+    public void YemeniLocalAndInternationalFormsUseSamePreferenceKey() {
+        String local = SimPreferenceKey.forAddress("0771234567");
+        assertEquals(local, SimPreferenceKey.forAddress("771234567"));
+        assertEquals(local, SimPreferenceKey.forAddress("+967771234567"));
+        assertEquals(local, SimPreferenceKey.forAddress("00967771234567"));
+        assertEquals(local, SimPreferenceKey.forAddress("967771234567"));
+    }
+
+    @Test
     public void nullAndEmptyAddressDoNotThrow() {
         assertEquals(
                 SimPreferenceKey.forAddress(null),

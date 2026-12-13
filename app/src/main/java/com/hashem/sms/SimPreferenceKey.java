@@ -6,10 +6,7 @@ final class SimPreferenceKey {
 
     static String forAddress(String address) {
         String raw = address == null ? "" : address.trim();
-        String normalized = android.telephony.PhoneNumberUtils.normalizeNumber(raw);
-        if (normalized == null || normalized.isEmpty()) {
-            normalized = raw.replaceAll("[^0-9]", "");
-        }
+        String normalized = SponsorGrant.identityKey(raw);
         return "preferred_sms_subscription_" + normalized;
     }
 }
