@@ -24,7 +24,6 @@
   <activity android:name=".SponsorActivity" android:exported="false" android:label="@string/sponsor_title"/>
   <receiver android:name=".SponsorDecisionReceiver" android:exported="false"/>
   <receiver android:name=".SponsorControlSentReceiver" android:exported="false"/>
-  <activity android:name=".Approval711Activity" android:exported="false" android:label="موافقة الرسالة"/>
   <activity android:name=".BackupActivity" android:exported="false" android:label="@string/settings_backup"/>
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

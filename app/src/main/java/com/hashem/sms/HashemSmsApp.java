@@ -4,7 +4,9 @@ import android.content.ComponentCallbacks2;
 public final class HashemSmsApp extends Application {
  @Override public void onCreate(){super.onCreate();
   registerActivityLifecycleCallbacks(new HashemUi(this));NotificationHelper.createChannel(this);
-  // Prune expired approval history automatically whenever the app starts.
+  // Preserve legacy SMS-control records and keep their original preferences intact.
+  LegacySmsControlDataMigration.run(this);
+  // Expire only pending sponsor grants.
   SponsorService.expirePending(this);
  }
  @Override public void onTrimMemory(int level){

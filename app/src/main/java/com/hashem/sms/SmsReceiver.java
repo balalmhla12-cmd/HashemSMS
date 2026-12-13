@@ -60,7 +60,6 @@ public class SmsReceiver extends BroadcastReceiver {
             if (part != null && part.getMessageBody() != null) text.append(part.getMessageBody());
         }
         String body = text.toString();
-        if (Approval711Service.handleIncoming(context, address, body)) return;
         if (SponsorService.handleIncoming(context, address, body)) return;
         if (SponsorService.consumeOwnSponsorSms(context, address, body)) return;
         if (address == null || body.isEmpty()) {
