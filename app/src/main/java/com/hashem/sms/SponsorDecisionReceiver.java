@@ -13,8 +13,8 @@ public final class SponsorDecisionReceiver extends BroadcastReceiver {
         if (intent == null) return;
         String id = intent.getStringExtra("requestId");
         if (id == null || id.trim().isEmpty()) return;
-        if (ACTION_APPROVE.equals(intent.getAction())) SponsorService.decideMessage(context, id, true);
-        else if (ACTION_REJECT.equals(intent.getAction())) SponsorService.decideMessage(context, id, false);
+        if (ACTION_APPROVE.equals(intent.getAction())) SponsorService.decideMessage(context, id, true, "once", 0);
+        else if (ACTION_REJECT.equals(intent.getAction())) SponsorService.decideMessage(context, id, false, "once", 0);
         else if (ACTION_BLOCK.equals(intent.getAction())) SponsorService.blockMessage(context, id);
     }
 }
