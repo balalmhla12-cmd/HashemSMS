@@ -102,6 +102,54 @@ final class SponsorStore {
         e.peer = peer.trim(); e.state = REVOKED; e.created = System.currentTimeMillis(); put(e);
     }
 
+    /** Atomically reserves one request and, when applicable, one grant use. */
+    synchronized boolean beginMessageSend(String requestId, String peer, String secret,
+                                           String mode, int count, long now) {
+        Entry request = find(MESSAGE_IN, requestId, peer);
+        if (request == null || !PENDING.equals(request.state)
+                || !request.secret.equals(secret) || now >= request.expiry) return false;
+        Entry grant = find(IN, request.grantId, peer);
+        if (grant != null && !grant.secret.equals(secret)) return false;
+        if ("auto".equals(mode)) {
+            if (grant == null || !grant.isActive(now)) return false;
+            grant.used++;
+            put(grant);
+        } else if ("always".equals(mode) || "count".equals(mode)) {
+            if ("count".equals(mode) && !SponsorGrant.validMessageLimit(count)) return false;
+            if (grant == null) {
+                grant = new Entry();
+                grant.role = IN; grant.id = request.grantId; grant.peer = request.peer;
+                grant.secret = secret; grant.created = now;
+            }
+            grant.state = ACTIVE;
+            grant.limit = "always".equals(mode) ? 0 : count;
+            grant.used = 1;
+            grant.expiry = Long.MAX_VALUE;
+            put(grant);
+        } else if (!"once".equals(mode)) {
+            return false;
+        }
+        request.state = "sending";
+        put(request);
+        return true;
+    }
+
+    /** Completes a send once; a failed send restores the reserved grant use. */
+    synchronized boolean finishMessageSend(String requestId, String peer, boolean success) {
+        Entry request = find(MESSAGE_IN, requestId, peer);
+        if (request == null || !"sending".equals(request.state)) return false;
+        if (!success) {
+            Entry grant = find(IN, request.grantId, peer);
+            if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
+                grant.used--;
+                put(grant);
+            }
+        }
+        request.state = success ? "sent" : "failed";
+        put(request);
+        return true;
+    }
+
     synchronized int pendingIncomingCount() {
         int n = 0;
         for (Entry e : all()) if (IN.equals(e.role) && PENDING.equals(e.state)) n++;
