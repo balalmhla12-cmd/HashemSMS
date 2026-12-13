@@ -74,6 +74,6 @@ public class SponsorServiceTest {
                 "+967774444444", "رسالة اختبار");
         assertTrue(SponsorService.handleIncoming(context, "+967773333333", wire));
         assertNull(store.find(SponsorStore.MESSAGE_IN, "REQBLOCK", null));
-        assertTrue(store.isBlocked("0096777333333"));
+        assertTrue(store.isBlocked("00967773333333"));
     }
 }
