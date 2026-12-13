@@ -321,7 +321,9 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
                     || !request.body.equals(body)
                     || !("sending".equals(request.state) || "sent".equals(request.state)
                     || "failed".equals(request.state))) continue;
-            ensureIncomingMessage(c, store, request);
+            if (!"failed".equals(request.state)) {
+                ensureIncomingMessage(c, store, request);
+            }
             return true;
         }
         return false;
