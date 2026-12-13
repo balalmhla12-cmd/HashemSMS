@@ -15,6 +15,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -149,24 +151,46 @@ public class SponsorActivity extends Activity {
 
     private void addMessageRequestCard(SponsorStore.Entry e) {
         LinearLayout card = card();
-        card.addView(txt("طلب موافقة على رسالة واحدة", 17));
+        card.addView(txt("طلب إرسال رسالة على حسابك", 17));
         card.addView(txt("من: " + e.peer, 14));
         card.addView(txt("إلى: " + e.recipient, 14));
         TextView body = txt(e.body, 16);
         body.setPadding(0, dp(8), 0, dp(8));
         card.addView(body);
-        card.addView(note("لن تُرسل الرسالة إلا من شريحتك وبعد موافقتك. هذا الطلب صالح لمدة 24 ساعة."));
+        card.addView(note("اختر نوع التصريح. الافتراضي: هذه الرسالة فقط. الطلب صالح لمدة 24 ساعة."));
+        RadioGroup choices = new RadioGroup(this);
+        choices.setOrientation(RadioGroup.VERTICAL);
+        RadioButton once = new RadioButton(this); once.setId(View.generateViewId());
+        once.setText("هذه المرة فقط"); once.setChecked(true);
+        RadioButton always = new RadioButton(this); always.setId(View.generateViewId());
+        always.setText("دائمًا — بلا حد حتى إلغاء التصريح");
+        RadioButton fixed = new RadioButton(this); fixed.setId(View.generateViewId());
+        fixed.setText("عدد محدد من الرسائل");
+        choices.addView(once); choices.addView(always); choices.addView(fixed);
+        card.addView(choices);
+        EditText count = field("عدد الرسائل (1–100)", InputType.TYPE_CLASS_NUMBER);
+        count.setText("10"); count.setVisibility(View.GONE);
+        card.addView(count);
+        choices.setOnCheckedChangeListener((group, checkedId) ->
+                count.setVisibility(checkedId == fixed.getId() ? View.VISIBLE : View.GONE));
         LinearLayout row = new LinearLayout(this);
-        Button yes = button("موافقة وإرسال");
+        Button yes = button("موافق وإرسال");
         yes.setOnClickListener(v -> {
-            SponsorService.decideMessage(this, e.id, true);
-            render();
+            String mode = choices.getCheckedRadioButtonId() == always.getId() ? "always"
+                    : choices.getCheckedRadioButtonId() == fixed.getId() ? "count" : "once";
+            int n = 0;
+            if ("count".equals(mode)) {
+                try { n = Integer.parseInt(count.getText().toString().trim()); }
+                catch (NumberFormatException ignored) { }
+                if (!SponsorGrant.validMessageLimit(n)) {
+                    Toast.makeText(this, "أدخل عددًا صحيحًا من 1 إلى 100.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            if (SponsorService.decideMessage(this, e.id, true, mode, n)) render();
         });
         Button no = button("رفض");
-        no.setOnClickListener(v -> {
-            SponsorService.decideMessage(this, e.id, false);
-            render();
-        });
+        no.setOnClickListener(v -> { SponsorService.decideMessage(this, e.id, false, "once", 0); render(); });
         Button block = button("رفض وحظر");
         block.setOnClickListener(v -> { SponsorService.blockMessage(this, e.id); render(); });
         row.addView(yes, new LinearLayout.LayoutParams(0, -2, 1));
@@ -202,7 +226,8 @@ public class SponsorActivity extends Activity {
     private void addGrantedCard(SponsorStore.Entry e) {
         LinearLayout card = card();
         card.addView(txt(getString(R.string.sponsor_granted, e.peer), 16));
-        card.addView(note(getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
+        card.addView(note(e.limit == 0 ? "تصريح دائم بلا حد — " + e.used + " رسالة مستخدمة"
+                : getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
         Button stop = button(getString(R.string.sponsor_revoke));
         stop.setOnClickListener(v -> { SponsorService.revoke(this, e.id); render(); });
         card.addView(stop);
