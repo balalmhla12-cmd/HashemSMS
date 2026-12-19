@@ -356,19 +356,26 @@ static void expirePending(Context c) {
         SponsorStore store = new SponsorStore(c);
         long now = System.currentTimeMillis();
         for (SponsorStore.Entry e : store.all()) {
-            if (!SponsorStore.PENDING.equals(e.state) || e.expiry <= 0 || now < e.expiry) continue;
-            if (SponsorStore.MESSAGE_IN.equals(e.role)) {
+            if (e.expiry <= 0 || now < e.expiry) continue;
+            if (SponsorStore.MESSAGE_IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) {
                 e.state = "expired";
                 store.put(e);
                 sendControl(c, e.peer, SponsorProtocol.messageExpired(e.id, e.secret));
             } else if (SponsorStore.MESSAGE_OUT.equals(e.role)) {
-                e.state = "expired";
-                store.put(e);
-                if (e.localMessageId > 0) new Db(c).status(e.localMessageId, "انتهت مهلة موافقة الراعي");
+                if (SponsorStore.ACTIVE.equals(e.state)) {
+                    e.state = "expired";
+                    store.put(e);
+                    if (e.localMessageId > 0)
+                        new Db(c).status(e.localMessageId, "لم يصل تأكيد الإرسال من محمد");
+                } else if (SponsorStore.PENDING.equals(e.state)) {
+                    e.state = "expired";
+                    store.put(e);
+                    if (e.localMessageId > 0)
+                        new Db(c).status(e.localMessageId, "انتهت مهلة موافقة الراعي");
+                }
             }
         }
     }
-
     enum OwnLineStatus { MATCH, MISMATCH, UNKNOWN }
 
     static boolean shouldRejectOwnLineNumber(OwnLineStatus status) {
