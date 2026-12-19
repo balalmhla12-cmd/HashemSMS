@@ -154,6 +154,8 @@ public class SponsorActivity extends Activity {
         card.addView(txt("طلب إرسال رسالة على حسابك", 17));
         card.addView(txt("من: " + e.peer, 14));
         card.addView(txt("إلى: " + e.recipient, 14));
+        String warning = SponsorService.ownLineWarning(e.recipient, e.ownLineMatched);
+        if (warning != null) card.addView(note(warning));
         TextView body = txt(e.body, 16);
         body.setPadding(0, dp(8), 0, dp(8));
         card.addView(body);

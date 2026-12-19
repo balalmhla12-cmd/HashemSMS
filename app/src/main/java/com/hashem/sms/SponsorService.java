@@ -106,7 +106,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         request.ownLineMatched = ownLineStatus == OwnLineStatus.MATCH;
         request.expiry = now + SponsorProtocol.MAX_DURATION_MS;
         store.put(request);
-        if (ownLineStatus == OwnLineStatus.MATCH && grant != null && grant.isActive(now)
+        if (shouldAutoAcceptOwnLineNumber(ownLineStatus) && grant != null && grant.isActive(now)
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
             grant = store.find(SponsorStore.IN, request.grantId, request.peer);
             sendDecisionForGrant(c, request, true, grant);
@@ -338,11 +338,16 @@ private static void notifyMessageRequest(Context c, SponsorStore.Entry request) 
                     .putExtra("requestId", request.id);
             PendingIntent blockPi = PendingIntent.getBroadcast(c, request.id.hashCode() ^ 0x63, blocked,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String warning = ownLineWarning(request.recipient, request.ownLineMatched);
+            String details = "من: " + request.peer + "\nإلى: " + request.recipient;
+            if (warning != null) details += "\n" + warning;
+            details += "\nالرسالة: " + request.body;
             Notification.Builder b = new Notification.Builder(c, NotificationHelper.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("طلب إرسال على حسابك")
-                    .setContentText(request.peer + " ← " + request.recipient + " · " + request.body)
-                    .setStyle(new Notification.BigTextStyle().bigText("من: " + request.peer + "\nإلى: "
-                            + request.recipient + "\nالرسالة: " + request.body))
+                    .setContentText(warning == null
+                            ? request.peer + " ← " + request.recipient + " · " + request.body
+                            : "تحقق من رقم المستلم قبل الموافقة: " + request.recipient)
+                    .setStyle(new Notification.BigTextStyle().bigText(details))
                     .setContentIntent(content).setAutoCancel(true)
                     .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "موافقة", approve).build())
                     .addAction(new Notification.Action.Builder(R.drawable.ic_stat_sms, "رفض", reject).build())
@@ -380,6 +385,17 @@ static void expirePending(Context c) {
 
     static boolean shouldRejectOwnLineNumber(OwnLineStatus status) {
         return status == OwnLineStatus.MISMATCH;
+    }
+
+    static boolean shouldAutoAcceptOwnLineNumber(OwnLineStatus status) {
+        return status == OwnLineStatus.MATCH;
+    }
+
+    /** A non-matching saved flag means UNKNOWN; MISMATCH requests are rejected before storage. */
+    static String ownLineWarning(String recipient, boolean ownLineMatched) {
+        if (ownLineMatched) return null;
+        return "لم يمكن التحقق من أن الرقم المستلم هو رقمك: ستُرسل الرسالة من شريحتك وبرصيدك إلى: "
+                + recipient + ". وافق فقط إذا كان هذا رقمك.";
     }
 
     @SuppressLint("HardwareIds")

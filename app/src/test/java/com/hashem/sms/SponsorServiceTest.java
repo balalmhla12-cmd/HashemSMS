@@ -76,4 +76,18 @@ public class SponsorServiceTest {
         assertNull(store.find(SponsorStore.MESSAGE_IN, "REQBLOCK", null));
         assertTrue(store.isBlocked("00967773333333"));
     }
+    @Test public void unknownOwnLineRequiresManualApprovalAndShowsRecipientWarning() {
+        assertFalse(SponsorService.shouldAutoAcceptOwnLineNumber(SponsorService.OwnLineStatus.UNKNOWN));
+        assertFalse(SponsorService.shouldRejectOwnLineNumber(SponsorService.OwnLineStatus.UNKNOWN));
+        assertEquals("لم يمكن التحقق من أن الرقم المستلم هو رقمك: ستُرسل الرسالة من شريحتك وبرصيدك إلى: "
+                        + "+967771234567" + ". وافق فقط إذا كان هذا رقمك.",
+                SponsorService.ownLineWarning("+967771234567", false));
+        assertNull(SponsorService.ownLineWarning("+967771234567", true));
+    }
+
+    @Test public void mismatchedOwnLineIsRejectedAndNeverAutoAccepted() {
+        assertTrue(SponsorService.shouldRejectOwnLineNumber(SponsorService.OwnLineStatus.MISMATCH));
+        assertFalse(SponsorService.shouldAutoAcceptOwnLineNumber(SponsorService.OwnLineStatus.MISMATCH));
+    }
+
 }
