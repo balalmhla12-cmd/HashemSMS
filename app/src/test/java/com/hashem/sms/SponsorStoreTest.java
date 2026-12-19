@@ -187,4 +187,52 @@ public class SponsorStoreTest {
         assertTrue(store.isBlocked("00967771234567"));
         assertFalse(store.isBlocked("+967779999999"));
     }
+    @Test public void activeOutgoingMessageExpiresAfter24HoursWithoutResult() {
+        Db db = new Db(context);
+        long localMessageId = db.addMessage("+967771234567", "hello", "out", "جارٍ الإرسال");
+        assertTrue(localMessageId > 0);
+
+        SponsorStore.Entry outgoing = new SponsorStore.Entry();
+        outgoing.role = SponsorStore.MESSAGE_OUT;
+        outgoing.id = "OUTEXPIRE1";
+        outgoing.peer = "+967771234567";
+        outgoing.secret = "SECRET123";
+        outgoing.state = SponsorStore.ACTIVE;
+        outgoing.created = System.currentTimeMillis() - SponsorProtocol.MAX_DURATION_MS - 1;
+        outgoing.expiry = System.currentTimeMillis() - 1;
+        outgoing.localMessageId = localMessageId;
+        store.put(outgoing);
+
+        SponsorService.expirePending(context);
+
+        assertEquals("expired", store.find(SponsorStore.MESSAGE_OUT, "OUTEXPIRE1", null).state);
+        android.database.Cursor cursor = db.getReadableDatabase().query(
+                "messages", new String[]{"status"}, "id=?",
+                new String[]{String.valueOf(localMessageId)}, null, null, null);
+        try {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("لم يصل تأكيد الإرسال من محمد", cursor.getString(0));
+        } finally {
+            cursor.close();
+        }
+    }
+
+    @Test public void outgoingMessageWithReceivedResultIsNotExpired() {
+        for (String state : new String[]{"sent", "failed"}) {
+            SponsorStore.Entry outgoing = new SponsorStore.Entry();
+            outgoing.role = SponsorStore.MESSAGE_OUT;
+            outgoing.id = "RESULT_" + state;
+            outgoing.peer = "+967771234567";
+            outgoing.secret = "SECRET123";
+            outgoing.state = state;
+            outgoing.created = 1;
+            outgoing.expiry = 1;
+            store.put(outgoing);
+        }
+
+        SponsorService.expirePending(context);
+
+        assertEquals("sent", store.find(SponsorStore.MESSAGE_OUT, "RESULT_sent", null).state);
+        assertEquals("failed", store.find(SponsorStore.MESSAGE_OUT, "RESULT_failed", null).state);
+    }
 }
