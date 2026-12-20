@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-v2-${{ github.ref }}
+  group: ${{ github.ref == 'refs/heads/feature/bulk-ui-android-studio' && 'android-build-bulk-ui' || format('android-build-v2-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
