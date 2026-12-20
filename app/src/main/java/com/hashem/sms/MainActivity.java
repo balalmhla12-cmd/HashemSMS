@@ -608,7 +608,7 @@ void pickContactsForCompose(EditText destination){
   StringBuilder numbers=new StringBuilder();
   for(String[] recipient:recipients){
    if(recipient==null||recipient.length<2||recipient[1]==null||recipient[1].trim().isEmpty())continue;
-   if(numbers.length()>0)numbers.append('\\n');
+   if(numbers.length()>0)numbers.append('\n');
    numbers.append(recipient[1].trim());
    if(recipient[0]!=null&&!recipient[0].trim().isEmpty())numbers.append(", ").append(recipient[0].trim());
   }
