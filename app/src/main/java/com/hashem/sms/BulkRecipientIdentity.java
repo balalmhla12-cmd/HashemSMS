@@ -46,6 +46,28 @@ final class BulkRecipientIdentity {
         return true;
     }
 
+    static int addLines(Map<String, String[]> selected, String raw) {
+        if (selected == null || raw == null || raw.trim().isEmpty()) return 0;
+        int added = 0;
+        boolean firstLine = true;
+        for (String line : raw.split("\\r?\\n")) {
+            String[] part = line.trim().split(",", 2);
+            String number = part[0].trim();
+            if (firstLine && (number.toLowerCase(java.util.Locale.ROOT).contains("phone")
+                    || number.toLowerCase(java.util.Locale.ROOT).contains("number")
+                    || number.contains("رقم"))) {
+                firstLine = false;
+                continue;
+            }
+            firstLine = false;
+            number = number.replaceAll("[\\s()\\-]", "");
+            if (!number.matches("\\+?[0-9]{5,20}")) continue;
+            String name = part.length > 1 ? part[1].trim() : "";
+            if (put(selected, new String[]{name, number})) added++;
+        }
+        return added;
+    }
+
     static boolean contains(Map<String, String[]> selected, String number) {
         if (selected == null || number == null || number.trim().isEmpty()) return false;
         for (String[] existing : selected.values()) {
