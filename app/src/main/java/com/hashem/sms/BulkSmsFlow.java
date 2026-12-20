@@ -61,7 +61,8 @@ final class BulkSmsFlow {
         step = 1;
         selected.clear();
         queryText = "";
-        groupName = "";
+        groupName = activity.bulkDraftGroup == null ? "" : activity.bulkDraftGroup;
+        activity.bulkDraftGroup = "";
         campaignName = activity.bulkDraftName == null ? "" : activity.bulkDraftName;
         savedGroupId = -1;
         seedFromNumbers(activity.pendingBulkNumbers);
@@ -71,15 +72,7 @@ final class BulkSmsFlow {
     }
 
     void seedFromNumbers(String raw) {
-        if (raw == null || raw.trim().isEmpty()) return;
-        for (String line : raw.split("\\r?\\n")) {
-            String[] part = line.trim().split(",", 2);
-            String number = part[0].trim().replaceAll("[\\s()\\-]", "");
-            if (number.matches("\\+?[0-9]{5,20}")) {
-                String name = part.length > 1 ? part[1].trim() : "";
-                BulkRecipientIdentity.put(selected, new String[]{name, number});
-            }
-        }
+        BulkRecipientIdentity.addLines(selected, raw);
     }
 
     void loadContacts() {
@@ -144,8 +137,8 @@ final class BulkSmsFlow {
         }
         flowRoot.setVisibility(View.VISIBLE);
         flowRoot.removeAllViews();
-        if (step == 1) { buildBackButton(); buildPicker(); }
-        else { flowRoot.addView(buildHeader(), new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 62))); buildReview(); }
+        if (step == 1) { flowRoot.addView(buildHeader(), new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 76))); buildPicker(); }
+        else { flowRoot.addView(buildHeader(), new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 76))); buildReview(); }
         buildFooter();
     }
 
@@ -205,7 +198,7 @@ final class BulkSmsFlow {
         title.setTextColor(UiResources.color(activity, R.color.on_surface));
         stage.setTextColor(UiResources.color(activity, R.color.on_surface_variant));
         center.addView(title); center.addView(stage);
-        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 70), Gravity.TOP);
+        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 66), Gravity.TOP);
         header.addView(center, centerLp);
         android.widget.ProgressBar progress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(4); progress.setProgress(step == 1 ? 1 : 2);
@@ -227,6 +220,26 @@ final class BulkSmsFlow {
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50));
         searchLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
         flowRoot.addView(query, searchLp);
+
+        LinearLayout secondaryActions = new LinearLayout(activity);
+        secondaryActions.setOrientation(LinearLayout.HORIZONTAL);
+        secondaryActions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        secondaryActions.setGravity(Gravity.CENTER_VERTICAL);
+        Button importButton = activity.button("استيراد ملف نصي أو CSV");
+        importButton.setTextSize(12); importButton.setMinHeight(UiResources.dp(activity, 38));
+        importButton.setPadding(UiResources.dp(activity, 6), 0, UiResources.dp(activity, 6), 0);
+        importButton.setOnClickListener(v -> activity.importFile());
+        Button manualButton = activity.button("إدخال الأرقام يدويًا");
+        manualButton.setTextSize(12); manualButton.setMinHeight(UiResources.dp(activity, 38));
+        manualButton.setPadding(UiResources.dp(activity, 6), 0, UiResources.dp(activity, 6), 0);
+        manualButton.setOnClickListener(v -> showManualEntryDialog());
+        LinearLayout.LayoutParams secondaryLp = new LinearLayout.LayoutParams(0, UiResources.dp(activity, 40), 1);
+        secondaryLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 4), UiResources.dp(activity, 6));
+        secondaryActions.addView(importButton, secondaryLp);
+        LinearLayout.LayoutParams manualLp = new LinearLayout.LayoutParams(0, UiResources.dp(activity, 40), 1);
+        manualLp.setMargins(UiResources.dp(activity, 4), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
+        secondaryActions.addView(manualButton, manualLp);
+        flowRoot.addView(secondaryActions);
 
         selectedPanel = new FrameLayout(activity); selectedPanel.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
@@ -268,6 +281,24 @@ final class BulkSmsFlow {
         contactState.setGravity(Gravity.CENTER);
         if (!contacts.isEmpty()) contactState.setVisibility(View.GONE);
         flowRoot.addView(contactState, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 64)));
+    }
+
+    void showManualEntryDialog() {
+        EditText entries = new EditText(activity);
+        entries.setHint("رقم الهاتف, الاسم — رقم في كل سطر");
+        entries.setMinLines(5);
+        entries.setGravity(Gravity.TOP | Gravity.END);
+        entries.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        int padding = UiResources.dp(activity, 12);
+        entries.setPadding(padding, padding, padding, padding);
+        new AlertDialog.Builder(activity)
+                .setTitle("إدخال الأرقام يدويًا")
+                .setView(entries)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("إضافة المحددين", (dialog, which) -> {
+                    int added = addImportedLines(entries.getText().toString());
+                    Toast.makeText(activity, added > 0 ? "تمت إضافة " + added + " أرقام دون تكرار" : "لم تتم إضافة أرقام صالحة أو أن الأرقام موجودة مسبقًا", Toast.LENGTH_LONG).show();
+                }).show();
     }
 
     boolean handleDrag(MotionEvent event) {
@@ -502,12 +533,10 @@ final class BulkSmsFlow {
         ContactHolder(View row, TextView name, TextView number, android.widget.CheckBox check) { super(row); this.name=name; this.number=number; this.check=check; }
     }
 
-    void addImportedLines(String raw) {
-        for (String line : raw.split("\\r?\\n")) {
-            String[] part = line.trim().split(",", 2); String number = part[0].trim().replaceAll("[\\s()\\-]", "");
-            if (number.matches("\\+?[0-9]{5,20}")) BulkRecipientIdentity.put(selected, new String[]{part.length > 1 ? part[1].trim() : "", number});
-        }
+    int addImportedLines(String raw) {
+        int added = BulkRecipientIdentity.addLines(selected, raw);
         updateSelectedPreview(); updateFooter();
         if (adapter != null && !visibleContacts.isEmpty()) adapter.notifyItemRangeChanged(0, visibleContacts.size());
+        return added;
     }
 }
