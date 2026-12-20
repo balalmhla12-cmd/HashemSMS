@@ -378,6 +378,18 @@ final class BulkSmsFlow {
             View scrollContainer = (View) selectedPreview.getParent();
             scrollContainer.post(() -> scrollContainer.scrollTo(0, selectedPreview.getHeight()));
         }
+        persistSelectedDraft();
+    }
+
+    void persistSelectedDraft() {
+        StringBuilder numbers = new StringBuilder();
+        for (String[] person : selected.values()) {
+            if (numbers.length() > 0) numbers.append('\n');
+            numbers.append(person[1]);
+            if (person[0] != null && !person[0].trim().isEmpty()) numbers.append(", ").append(person[0].trim());
+        }
+        activity.bulkDraftNumbers = numbers.toString();
+        activity.saveBulkDraft();
     }
 
     FrameLayout avatar() {
@@ -408,7 +420,13 @@ final class BulkSmsFlow {
         LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(UiResources.dp(activity, 148), UiResources.dp(activity, 50)); saveLp.setMargins(UiResources.dp(activity, 8), 0, 0, 0); groupRow.addView(save, saveLp); naming.addView(groupRow);
         View divider = new View(activity); divider.setBackgroundColor(UiResources.color(activity, R.color.divider)); LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)); dividerLp.topMargin = UiResources.dp(activity, 10); dividerLp.bottomMargin = UiResources.dp(activity, 8); naming.addView(divider, dividerLp);
         TextView campaignLabel = label("اسم الحملة (اختياري)", 16, true); naming.addView(campaignLabel);
-        campaignNameField = field("مثال: حملة التوعية"); campaignNameField.setText(campaignName); naming.addView(campaignNameField, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50)));
+        campaignNameField = field("مثال: حملة التوعية"); campaignNameField.setText(campaignName);
+        campaignNameField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) { campaignName = s.toString(); activity.bulkDraftName = campaignName; activity.saveBulkDraft(); }
+            public void afterTextChanged(android.text.Editable editable) {}
+        });
+        naming.addView(campaignNameField, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50)));
         LinearLayout.LayoutParams namingLp = new LinearLayout.LayoutParams(-1, -2); namingLp.bottomMargin = UiResources.dp(activity, 12); content.addView(naming, namingLp);
         flowRoot.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
     }
@@ -420,7 +438,7 @@ final class BulkSmsFlow {
         details.addView(label(person[0].isEmpty() ? "جهة اتصال" : person[0], 15, true)); TextView number = label(person[1], 13, false); number.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); details.addView(number);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
         TextView remove = label("×", 26, true); remove.setTextColor(UiResources.color(activity, R.color.error)); remove.setGravity(Gravity.CENTER); row.addView(remove, new LinearLayout.LayoutParams(UiResources.dp(activity, 38), UiResources.dp(activity, 44)));
-        remove.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); if (savedGroupId > 0) syncSavedGroup(); step = 2; render(); });
+        remove.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); persistSelectedDraft(); if (savedGroupId > 0) syncSavedGroup(); step = 2; render(); });
         reviewRows.addView(row); View line = new View(activity); line.setBackgroundColor(UiResources.color(activity, R.color.divider)); reviewRows.addView(line, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)));
     }
 
