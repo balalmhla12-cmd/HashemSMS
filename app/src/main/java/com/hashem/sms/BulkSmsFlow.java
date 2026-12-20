@@ -419,7 +419,7 @@ final class BulkSmsFlow {
         Button save = activity.button(savedGroupId > 0 ? "تم الحفظ" : "حفظ المستلمين كمجموعة"); save.setTextSize(12); save.setOnClickListener(v -> saveSelectedGroup());
         LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(UiResources.dp(activity, 148), UiResources.dp(activity, 50)); saveLp.setMargins(UiResources.dp(activity, 8), 0, 0, 0); groupRow.addView(save, saveLp); naming.addView(groupRow);
         View divider = new View(activity); divider.setBackgroundColor(UiResources.color(activity, R.color.divider)); LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)); dividerLp.topMargin = UiResources.dp(activity, 10); dividerLp.bottomMargin = UiResources.dp(activity, 8); naming.addView(divider, dividerLp);
-        TextView campaignLabel = label("اسم الحملة (اختياري)", 16, true); naming.addView(campaignLabel);
+        TextView campaignLabel = label("اسم الحملة", 16, true); naming.addView(campaignLabel);
         campaignNameField = field("مثال: حملة التوعية"); campaignNameField.setText(campaignName);
         campaignNameField.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -479,6 +479,8 @@ final class BulkSmsFlow {
             } else {
                 groupName = groupNameField == null ? groupName : groupNameField.getText().toString().trim();
                 campaignName = campaignNameField == null ? campaignName : campaignNameField.getText().toString().trim();
+                if (campaignName.isEmpty()) { Toast.makeText(activity, "أدخل اسم الحملة للمتابعة", Toast.LENGTH_SHORT).show(); return; }
+                activity.bulkDraftName = campaignName; activity.saveBulkDraft();
                 if (selected.isEmpty()) { step = 1; render(); return; }
                 ArrayList<String[]> recipients = new ArrayList<>(selected.values());
                 activity.openBulkCampaignMessageComposer(campaignName, recipients);
