@@ -49,7 +49,7 @@ final class BulkSmsFlow {
 
     LinearLayout flowRoot, selectedPreview, reviewRows;
     FrameLayout selectedPanel;
-    RecyclerView recycler;
+    AccessibleRecyclerView recycler;
     ContactAdapter adapter;
     EditText query, groupNameField, campaignNameField;
     LinearLayout footer;
@@ -248,7 +248,7 @@ final class BulkSmsFlow {
         TextView contactsTitle = label("جهات الاتصال", 16, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 42), 1)); listHeading.addView(allButton);
         LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
 
-        recycler = new RecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
+        recycler = new AccessibleRecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
         adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         recycler.setClipToPadding(false); recycler.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 4), UiResources.dp(activity, 8), UiResources.dp(activity, 4));
         LinearLayout.LayoutParams recyclerLp = new LinearLayout.LayoutParams(-1, 0, 1); recyclerLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 8)); flowRoot.addView(recycler, recyclerLp);
@@ -460,6 +460,14 @@ final class BulkSmsFlow {
     TextView label(String text, int size, boolean bold) {
         TextView view = activity.tv(text, size); view.setPadding(UiResources.dp(activity, 4), UiResources.dp(activity, 4), UiResources.dp(activity, 4), UiResources.dp(activity, 4));
         if (bold) view.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.almarai_bold)); return view;
+    }
+
+    static final class AccessibleRecyclerView extends RecyclerView {
+        AccessibleRecyclerView(android.content.Context context) { super(context); }
+        @Override public boolean performClick() {
+            super.performClick();
+            return true;
+        }
     }
 
     final class ContactAdapter extends RecyclerView.Adapter<ContactHolder> {
