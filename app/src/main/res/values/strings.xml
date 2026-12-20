@@ -184,4 +184,5 @@
     <string name="sponsor_remove">حذف من القائمة</string>
     <string name="sponsor_notif_title">طلب «راسل على حسابي»</string>
     <string name="sponsor_notif_text">%1$s يطلب الإرسال على حسابك</string>
+    <string name="bulk_selected_contacts_count">%1$d جهة اتصال محددة</string>
 </resources>
