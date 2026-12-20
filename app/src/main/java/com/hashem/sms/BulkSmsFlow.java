@@ -484,11 +484,11 @@ final class BulkSmsFlow {
             String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(selectionMode ? View.VISIBLE : View.INVISIBLE);
             holder.itemView.setBackground(activity.rounded(UiResources.color(activity, isSelected(person) ? R.color.primary_container : R.color.card_surface), 0, UiResources.dp(activity, 14)));
             holder.itemView.setOnLongClickListener(v -> {
-                int position = holder.getBindingAdapterPosition();
-                if (position == RecyclerView.NO_POSITION) return true;
+                int adapterPosition = holder.getBindingAdapterPosition();
+                if (adapterPosition == RecyclerView.NO_POSITION) return true;
                 selectionMode = true;
                 if (getItemCount() > 0) notifyItemRangeChanged(0, getItemCount());
-                applySelectionAt(position, true);
+                applySelectionAt(adapterPosition, true);
                 return true;
             });
             holder.itemView.setOnClickListener(v -> { if (selectionMode) applySelectionAt(holder.getBindingAdapterPosition(), !isSelected(person)); });
