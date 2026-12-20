@@ -618,9 +618,11 @@ void pickContactsForCompose(EditText destination){
   if(bulkSmsFlow!=null){bulkSmsFlow.step=2;bulkSmsFlow.render();}
  }
  void beginBulkRecipientSelection(){
-  if(bulkCampaignName!=null)bulkDraftName=bulkCampaignName.getText().toString();
-  if(bulkNumbers!=null)bulkDraftNumbers=bulkNumbers.getText().toString();
-  if(bulkBody!=null)bulkDraftBody=bulkBody.getText().toString();
+  if("bulk-compose".equals(filter)){
+   if(bulkCampaignName!=null)bulkDraftName=bulkCampaignName.getText().toString();
+   if(bulkNumbers!=null)bulkDraftNumbers=bulkNumbers.getText().toString();
+   if(bulkBody!=null)bulkDraftBody=bulkBody.getText().toString();
+  }
   saveBulkDraft();pendingBulkNumbers=bulkDraftNumbers;bulkUiStep=1;
   if(bulkSmsFlow==null)bulkSmsFlow=new BulkSmsFlow(this);
   bulkSmsFlow.begin();
@@ -1083,7 +1085,7 @@ void pickContactsForCompose(EditText destination){
   for(String line:raw.split("\\r?\\n")){String[] p=line.trim().split(",",2);String number=p[0].trim();if(firstLine&&(number.toLowerCase(Locale.ROOT).contains("phone")||number.toLowerCase(Locale.ROOT).contains("number")||number.contains("رقم"))){firstLine=false;continue;}firstLine=false;if(number.isEmpty())continue;number=number.replaceAll("[\\s()\\-]","");if(!number.matches("\\+?[0-9]{5,20}")){invalid++;continue;}String name=p.length>1?p[1].trim():"";if(seenNumbers.add(number))recipients.add(new String[]{number,name});}
   if(recipients.isEmpty()){Toast.makeText(this,"لم يتم العثور على أرقام صالحة؛ استخدم رقمًا واحدًا في كل سطر.",Toast.LENGTH_LONG).show();return;}
   final int invalidCount=invalid;bulkUiStep=4;new AlertDialog.Builder(this).setCustomTitle(bulkProgressHeader(4,"تأكيد الإرسال",null)).setMessage("سيتم إرسال "+recipients.size()+" رسالة نصية"+(invalidCount>0?"، وسيتم تجاهل "+invalidCount+" سطر غير صالح":"")+". قد تُحتسب رسوم من شركة الاتصالات. أرسل فقط لمن وافقوا على تلقي الرسائل.")
-  .setNegativeButton("رجوع للمراجعة",(dialog,which)->returnToBulkReview()).setOnCancelListener(dialog->{if(bulkUiStep==4)bulkUiStep=3;}).setPositiveButton("إرسال",(dialog,which)->chooseSmsSubscription(new SubscriptionChoiceCallback(){public void onSelected(int subId){Toast.makeText(MainActivity.this,"بدأت معالجة قائمة الإرسال في الخلفية؛ ستُحدَّث حالة كل مستلم على حدة.",Toast.LENGTH_LONG).show();android.content.Context appContext=getApplicationContext();Db appDb=new Db(appContext);long campaignId=appDb.createBulkCampaign(campaignName,recipients);if(campaignId<=0){Toast.makeText(MainActivity.this,"تعذّر حفظ سجل الحملة؛ لم يبدأ الإرسال.",Toast.LENGTH_LONG).show();return;}rememberSimForRecipients(recipients,subId);SmsSending.enqueueBulkSend(appContext,appDb,recipients,body,subId,campaignId);bulkTrackCampaignId=campaignId;bulkTrackExpanded=false;filter="bulk-track";selectedBottomTab="conversations";render();}public void onCancelled(){}})).show();
+  .setNegativeButton("رجوع للمراجعة",(dialog,which)->returnToBulkReview()).setOnCancelListener(dialog->{if(bulkUiStep==4)bulkUiStep=3;}).setPositiveButton("إرسال",(dialog,which)->chooseSmsSubscription(new SubscriptionChoiceCallback(){public void onSelected(int subId){Toast.makeText(MainActivity.this,"بدأت معالجة قائمة الإرسال في الخلفية؛ ستُحدَّث حالة كل مستلم على حدة.",Toast.LENGTH_LONG).show();android.content.Context appContext=getApplicationContext();Db appDb=new Db(appContext);long campaignId=appDb.createBulkCampaign(campaignName,recipients);if(campaignId<=0){bulkUiStep=3;Toast.makeText(MainActivity.this,"تعذّر حفظ سجل الحملة؛ لم يبدأ الإرسال.",Toast.LENGTH_LONG).show();return;}rememberSimForRecipients(recipients,subId);SmsSending.enqueueBulkSend(appContext,appDb,recipients,body,subId,campaignId);bulkUiStep=0;bulkTrackCampaignId=campaignId;bulkTrackExpanded=false;filter="bulk-track";selectedBottomTab="conversations";render();}public void onCancelled(){bulkUiStep=3;}})).show();
  }
  void groupsScreen(){
   if(bulkPickBar!=null&&contentHost!=null){contentHost.removeView(bulkPickBar);bulkPickBar=null;}
