@@ -184,7 +184,7 @@ final class BulkSmsFlow {
                 if (groupNameField != null) groupName = groupNameField.getText().toString().trim();
                 if (campaignNameField != null) campaignName = campaignNameField.getText().toString().trim();
                 step = 1; render();
-            } else { step = 0; render(); activity.render(); }
+            } else { step = 0; activity.bulkUiStep = 0; render(); activity.render(); }
         });
         FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.START | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
