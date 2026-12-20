@@ -45,12 +45,12 @@ public class BulkRecipientIdentityTest {
     }
     @Test public void importedAndManualLinesUseCanonicalIdentityAndDeduplicate() {
         LinkedHashMap<String, String[]> selected = new LinkedHashMap<>();
-        String entries = "Phone, Name\\n0771234567, أحمد\\n+967 771-234-567, أحمد مكرر\\n771234568, سارة\\n";
+        String entries = "Phone, Name\n0771234567, أحمد\n+967 771-234-567, أحمد مكرر\n771234568, سارة\n";
         assertEquals(2, BulkRecipientIdentity.addLines(selected, entries));
         assertEquals(2, selected.size());
         assertTrue(BulkRecipientIdentity.contains(selected, "00967 771 234 567"));
         assertTrue(BulkRecipientIdentity.contains(selected, "0771234568"));
-        assertEquals(0, BulkRecipientIdentity.addLines(selected, "0771234567, أحمد\\n"));
+        assertEquals(0, BulkRecipientIdentity.addLines(selected, "0771234567, أحمد\n"));
     }
 
 }
