@@ -186,7 +186,13 @@ final class BulkSmsFlow {
         TextView back = new TextView(activity);
         back.setText("←"); back.setTextSize(30); back.setTextColor(UiResources.color(activity, R.color.on_surface));
         back.setGravity(Gravity.CENTER); back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
-        back.setOnClickListener(v -> { if (step == 2) { step = 1; render(); } else { step = 0; render(); activity.render(); } });
+        back.setOnClickListener(v -> {
+            if (step == 2) {
+                if (groupNameField != null) groupName = groupNameField.getText().toString().trim();
+                if (campaignNameField != null) campaignName = campaignNameField.getText().toString().trim();
+                step = 1; render();
+            } else { step = 0; render(); activity.render(); }
+        });
         FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
         ImageView group = new ImageView(activity); group.setImageResource(R.drawable.ic_group);
