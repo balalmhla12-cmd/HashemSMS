@@ -176,13 +176,13 @@ final class BulkSmsFlow {
         back.setTextColor(UiResources.color(activity, R.color.on_surface)); back.setGravity(Gravity.CENTER);
         back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
         back.setOnClickListener(v -> { step = 0; render(); activity.render(); });
-        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL));
         flowRoot.addView(bar, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)));
     }
 
     View buildHeader() {
         FrameLayout header = new FrameLayout(activity);
-        header.setBackground(activity.rounded(UiResources.color(activity, R.color.primary_container), 0, UiResources.dp(activity, 22)));
+        header.setBackground(activity.rounded(UiResources.color(activity, R.color.bulk_header), 0, UiResources.dp(activity, 22)));
         TextView back = new TextView(activity);
         back.setText("←"); back.setTextSize(30); back.setTextColor(UiResources.color(activity, R.color.on_surface));
         back.setGravity(Gravity.CENTER); back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
@@ -193,11 +193,11 @@ final class BulkSmsFlow {
                 step = 1; render();
             } else { step = 0; render(); activity.render(); }
         });
-        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.START | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
         ImageView group = new ImageView(activity); group.setImageResource(R.drawable.ic_group);
         group.setColorFilter(UiResources.color(activity, R.color.on_surface));
-        FrameLayout.LayoutParams groupLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 42), UiResources.dp(activity, 42), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams groupLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 42), UiResources.dp(activity, 42), Gravity.END | Gravity.CENTER_VERTICAL);
         groupLp.rightMargin = UiResources.dp(activity, 22); header.addView(group, groupLp);
         LinearLayout center = new LinearLayout(activity); center.setOrientation(LinearLayout.VERTICAL); center.setGravity(Gravity.CENTER);
         TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 20, true);
@@ -210,7 +210,7 @@ final class BulkSmsFlow {
         android.widget.ProgressBar progress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(4); progress.setProgress(step == 1 ? 1 : 2);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.primary)));
-        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.surface_variant)));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.bulk_progress_track)));
         FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 4), Gravity.BOTTOM);
         progressLp.setMargins(UiResources.dp(activity, 72), 0, UiResources.dp(activity, 72), UiResources.dp(activity, 12));
         header.addView(progress, progressLp);
@@ -221,7 +221,7 @@ final class BulkSmsFlow {
         query = new EditText(activity); query.setSingleLine(true); query.setTextSize(15); query.setText(queryText);
         query.setHint("ابحث بالاسم أو رقم الهاتف"); query.setTextColor(UiResources.color(activity, R.color.on_surface));
         query.setHintTextColor(UiResources.color(activity, R.color.on_surface_variant));
-        query.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        query.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         query.setPadding(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), 0);
         query.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.search_border), UiResources.dp(activity, 18)));
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50));
@@ -258,7 +258,12 @@ final class BulkSmsFlow {
             public void onTextChanged(CharSequence s, int st, int before, int count) { queryText = s.toString(); applyFilter(queryText); }
             public void afterTextChanged(android.text.Editable e) {}
         });
-        recycler.setOnTouchListener((view, event) -> handleDrag(event));
+        recycler.setOnTouchListener((view, event) -> {
+            boolean wasDragging = dragging;
+            boolean handled = handleDrag(event);
+            if (event.getAction() == MotionEvent.ACTION_UP && !wasDragging) view.performClick();
+            return handled;
+        });
         contactState = label(contacts.isEmpty() ? "جار تحميل جهات الاتصال..." : "", 14, false);
         contactState.setGravity(Gravity.CENTER);
         if (!contacts.isEmpty()) contactState.setVisibility(View.GONE);
@@ -288,9 +293,20 @@ final class BulkSmsFlow {
     void applyFilter(String value) {
         if (adapter == null) return;
         String q = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        ArrayList<String[]> previous = new ArrayList<>(visibleContacts);
         visibleContacts.clear();
         for (String[] item : contacts) if (q.isEmpty() || item[0].toLowerCase(Locale.ROOT).contains(q) || item[1].toLowerCase(Locale.ROOT).contains(q)) visibleContacts.add(item);
-        adapter.notifyDataSetChanged();
+        androidx.recyclerview.widget.DiffUtil.DiffResult diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
+            @Override public int getOldListSize() { return previous.size(); }
+            @Override public int getNewListSize() { return visibleContacts.size(); }
+            @Override public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                return sameNumber(previous.get(oldPosition)[1], visibleContacts.get(newPosition)[1]);
+            }
+            @Override public boolean areContentsTheSame(int oldPosition, int newPosition) {
+                return java.util.Arrays.equals(previous.get(oldPosition), visibleContacts.get(newPosition));
+            }
+        });
+        diff.dispatchUpdatesTo(adapter);
     }
 
     boolean isSelected(String[] contact) {
@@ -314,7 +330,8 @@ final class BulkSmsFlow {
             if (allSelected) BulkRecipientIdentity.remove(selected, item[1]);
             else BulkRecipientIdentity.put(selected, item);
         }
-        if (adapter != null) adapter.notifyDataSetChanged(); updateSelectedPreview(); updateFooter();
+        if (adapter != null && !visibleContacts.isEmpty()) adapter.notifyItemRangeChanged(0, visibleContacts.size());
+        updateSelectedPreview(); updateFooter();
     }
 
     void updateSelectedPreview() {
@@ -323,7 +340,7 @@ final class BulkSmsFlow {
         for (String[] person : selected.values()) {
             LinearLayout item = new LinearLayout(activity); item.setGravity(Gravity.CENTER_VERTICAL); item.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             TextView name = label(person[0].isEmpty() ? person[1] : person[0], 12, true); name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); item.addView(name);
-            item.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); if (adapter != null) adapter.notifyDataSetChanged(); updateSelectedPreview(); updateFooter(); });
+            item.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); if (adapter != null && !visibleContacts.isEmpty()) adapter.notifyItemRangeChanged(0, visibleContacts.size()); updateSelectedPreview(); updateFooter(); });
             selectedPreview.addView(item, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 25)));
         }
         if (selectedPreview.getParent() instanceof View) {
@@ -424,7 +441,7 @@ final class BulkSmsFlow {
 
     void updateFooter() {
         if (footer == null || footer.getChildCount() == 0) return;
-        View v = footer.getChildAt(0); if (v instanceof TextView) ((TextView) v).setText(selected.size() + " جهة اتصال محددة");
+        View v = footer.getChildAt(0); if (v instanceof TextView) ((TextView) v).setText(activity.getString(R.string.bulk_selected_contacts_count, selected.size()));
     }
 
     LinearLayout card() {
@@ -434,7 +451,7 @@ final class BulkSmsFlow {
     }
 
     EditText field(String hint) {
-        EditText field = new EditText(activity); field.setSingleLine(true); field.setTextSize(14); field.setHint(hint); field.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        EditText field = new EditText(activity); field.setSingleLine(true); field.setTextSize(14); field.setHint(hint); field.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         field.setTextColor(UiResources.color(activity, R.color.on_surface)); field.setHintTextColor(UiResources.color(activity, R.color.on_surface_variant));
         field.setPadding(UiResources.dp(activity, 12), 0, UiResources.dp(activity, 12), 0);
         field.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.search_border), UiResources.dp(activity, 24))); return field;
@@ -458,7 +475,14 @@ final class BulkSmsFlow {
         @Override public void onBindViewHolder(ContactHolder holder, int position) {
             String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(selectionMode ? View.VISIBLE : View.INVISIBLE);
             holder.itemView.setBackground(activity.rounded(UiResources.color(activity, isSelected(person) ? R.color.primary_container : R.color.card_surface), 0, UiResources.dp(activity, 14)));
-            holder.itemView.setOnLongClickListener(v -> { selectionMode = true; notifyDataSetChanged(); applySelectionAt(holder.getBindingAdapterPosition(), true); return true; });
+            holder.itemView.setOnLongClickListener(v -> {
+                int position = holder.getBindingAdapterPosition();
+                if (position == RecyclerView.NO_POSITION) return true;
+                selectionMode = true;
+                if (getItemCount() > 0) notifyItemRangeChanged(0, getItemCount());
+                applySelectionAt(position, true);
+                return true;
+            });
             holder.itemView.setOnClickListener(v -> { if (selectionMode) applySelectionAt(holder.getBindingAdapterPosition(), !isSelected(person)); });
             holder.check.setOnClickListener(v -> applySelectionAt(holder.getBindingAdapterPosition(), holder.check.isChecked()));
         }
@@ -475,6 +499,7 @@ final class BulkSmsFlow {
             String[] part = line.trim().split(",", 2); String number = part[0].trim().replaceAll("[\\s()\\-]", "");
             if (number.matches("\\+?[0-9]{5,20}")) BulkRecipientIdentity.put(selected, new String[]{part.length > 1 ? part[1].trim() : "", number});
         }
-        updateSelectedPreview(); updateFooter(); if (adapter != null) adapter.notifyDataSetChanged();
+        updateSelectedPreview(); updateFooter();
+        if (adapter != null && !visibleContacts.isEmpty()) adapter.notifyItemRangeChanged(0, visibleContacts.size());
     }
 }
