@@ -29,6 +29,9 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.res.ResourcesCompat;
 import java.util.ArrayList;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
 import java.text.SimpleDateFormat;
@@ -52,6 +55,9 @@ public final class SettingsActivity extends AppCompatActivity {
     private final AtomicBoolean backupOperationRunning = new AtomicBoolean(false);
     private ActivityResultLauncher<String> backupCreateLauncher;
     private ActivityResultLauncher<String[]> backupOpenLauncher;
+    private ActivityResultLauncher<String[]> conversationBackgroundGalleryLauncher;
+    private ActivityResultLauncher<Uri> conversationBackgroundCameraLauncher;
+    private Uri pendingConversationBackgroundCameraUri;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -60,6 +66,18 @@ public final class SettingsActivity extends AppCompatActivity {
                 new ActivityResultContracts.CreateDocument("application/zip"), this::exportBackupTo);
         backupOpenLauncher = registerForActivityResult(
                 new ActivityResultContracts.OpenDocument(), this::confirmBackupRestore);
+        conversationBackgroundGalleryLauncher = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(), this::saveConversationBackground);
+        conversationBackgroundCameraLauncher = registerForActivityResult(
+                new ActivityResultContracts.TakePicture(), success -> {
+                    Uri captured = pendingConversationBackgroundCameraUri;
+                    pendingConversationBackgroundCameraUri = null;
+                    if (success && captured != null) saveConversationBackground(captured);
+                    else if (captured != null) {
+                        try { getContentResolver().delete(captured, null, null); }
+                        catch (Exception ignored) {}
+                    }
+                });
         build();
         if (getIntent().getBooleanExtra("open_app_lock_settings", false)) {
             new android.os.Handler(android.os.Looper.getMainLooper()).post(this::showPrivacySettings);
@@ -354,7 +372,103 @@ public final class SettingsActivity extends AppCompatActivity {
             item.addView(change, new LinearLayout.LayoutParams(-2, dp(42)));
             panel.addView(item, margin(8));
         }
+
+        LinearLayout backgroundImageCard = card();
+        backgroundImageCard.setOrientation(LinearLayout.HORIZONTAL);
+        backgroundImageCard.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout backgroundImageLabels = new LinearLayout(this);
+        backgroundImageLabels.setOrientation(LinearLayout.VERTICAL);
+        TextView backgroundImageTitle = txt(getString(R.string.color_background_image), 15);
+        backgroundImageTitle.setTypeface(bold());
+        TextView backgroundImageDescription = txt(getString(R.string.color_background_image_desc), 11);
+        backgroundImageDescription.setTextColor(col(R.color.on_surface_variant));
+        backgroundImageLabels.addView(backgroundImageTitle);
+        backgroundImageLabels.addView(backgroundImageDescription);
+        backgroundImageCard.addView(backgroundImageLabels, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Button addBackgroundImage = new android.widget.Button(this);
+        addBackgroundImage.setText(R.string.color_background_image_add);
+        addBackgroundImage.setAllCaps(false);
+        addBackgroundImage.setTextColor(col(R.color.primary_variant));
+        addBackgroundImage.setBackground(round(col(R.color.primary_container), col(R.color.card_stroke), dp(18)));
+        addBackgroundImage.setOnClickListener(v -> showConversationBackgroundSourceDialog());
+        backgroundImageCard.addView(addBackgroundImage, new LinearLayout.LayoutParams(-2, dp(42)));
+        android.widget.Button removeBackgroundImage = new android.widget.Button(this);
+        removeBackgroundImage.setText(R.string.color_background_image_remove);
+        removeBackgroundImage.setAllCaps(false);
+        removeBackgroundImage.setOnClickListener(v -> clearConversationBackgroundImage());
+        backgroundImageCard.addView(removeBackgroundImage, new LinearLayout.LayoutParams(-2, dp(42)));
+        panel.addView(backgroundImageCard, margin(8));
         setContentView(root);
+    }
+
+    private void showConversationBackgroundSourceDialog() {
+        String[] sources = {getString(R.string.color_background_image_camera),
+                getString(R.string.color_background_image_gallery)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.color_background_image_add)
+                .setItems(sources, (dialog, which) -> {
+                    if (which == 0) launchConversationBackgroundCamera();
+                    else conversationBackgroundGalleryLauncher.launch(new String[]{"image/*"});
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void launchConversationBackgroundCamera() {
+        try {
+            File directory = new File(getCacheDir(), "mms");
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw new java.io.IOException("تعذّر إنشاء مجلد الكاميرا");
+            }
+            File image = new File(directory, "settings-background-" + System.currentTimeMillis() + ".jpg");
+            pendingConversationBackgroundCameraUri = androidx.core.content.FileProvider.getUriForFile(
+                    this, getPackageName() + ".fileprovider", image);
+            conversationBackgroundCameraLauncher.launch(pendingConversationBackgroundCameraUri);
+        } catch (Exception e) {
+            pendingConversationBackgroundCameraUri = null;
+            Toast.makeText(this, R.string.color_background_image_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void saveConversationBackground(Uri source) {
+        if (source == null) return;
+        File directory = new File(getFilesDir(), "conversation-background");
+        File destination = new File(directory, "background-image");
+        try {
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw new java.io.IOException("Unable to create background directory");
+            }
+            try (InputStream input = getContentResolver().openInputStream(source);
+                 FileOutputStream output = new FileOutputStream(destination)) {
+                if (input == null) throw new java.io.IOException("Unable to open selected image");
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.flush();
+                output.getFD().sync();
+            }
+            ColorSettings.saveBackgroundImagePath(this, destination.getAbsolutePath());
+            Toast.makeText(this, R.string.color_background_image_saved, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            if (destination.exists()) destination.delete();
+            Toast.makeText(this, R.string.color_background_image_failed, Toast.LENGTH_LONG).show();
+        } finally {
+            if (pendingConversationBackgroundCameraUri != null
+                    && pendingConversationBackgroundCameraUri.equals(source)) {
+                try { getContentResolver().delete(source, null, null); }
+                catch (Exception ignored) {}
+                pendingConversationBackgroundCameraUri = null;
+            }
+        }
+    }
+
+    private void clearConversationBackgroundImage() {
+        String path = ColorSettings.backgroundImagePath(this);
+        if (path != null) {
+            try { new File(path).delete(); } catch (Exception ignored) {}
+        }
+        ColorSettings.clearBackgroundImagePath(this);
+        Toast.makeText(this, R.string.color_background_image_removed, Toast.LENGTH_SHORT).show();
     }
 
     private void refreshColorPreviews(LinearLayout panel) {
