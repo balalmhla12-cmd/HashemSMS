@@ -366,25 +366,27 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void applyColorPreview(LinearLayout panel, String key, int color) {
-        for (int i = 0; i < panel.getChildCount(); i++) {
-            View child = panel.getChildAt(i);
-            if (!(child instanceof LinearLayout)) continue;
-            LinearLayout card = (LinearLayout) child;
-            for (int j = 0; j < card.getChildCount(); j++) {
-                View candidate = card.getChildAt(j);
-                Object tag = candidate.getTag();
-                if (("color_swatch_" + key).equals(tag)) updateColorSwatch(candidate, color);
-                if (ColorSettings.CONVERSATION_BACKGROUND.equals(key) && "conversation_preview".equals(tag)) {
-                    candidate.setBackground(round(color, col(R.color.card_stroke), dp(16)));
-                }
-                if (ColorSettings.INCOMING.equals(key) && "preview_incoming".equals(tag)) {
-                    candidate.setTextColor(ColorSettings.readableTextColor(color));
-                    candidate.setBackground(round(color, 0, dp(18)));
-                }
-                if (ColorSettings.OUTGOING.equals(key) && "preview_outgoing".equals(tag)) {
-                    candidate.setTextColor(ColorSettings.readableTextColor(color));
-                    candidate.setBackground(round(color, 0, dp(18)));
-                }
+        applyColorPreviewToView(panel, key, color);
+    }
+
+    private void applyColorPreviewToView(View candidate, String key, int color) {
+        Object tag = candidate.getTag();
+        if (("color_swatch_" + key).equals(tag)) updateColorSwatch(candidate, color);
+        if (ColorSettings.CONVERSATION_BACKGROUND.equals(key) && "conversation_preview".equals(tag)) {
+            candidate.setBackground(round(color, col(R.color.card_stroke), dp(16)));
+        }
+        if (ColorSettings.INCOMING.equals(key) && "preview_incoming".equals(tag)) {
+            candidate.setTextColor(ColorSettings.readableTextColor(color));
+            candidate.setBackground(round(color, 0, dp(18)));
+        }
+        if (ColorSettings.OUTGOING.equals(key) && "preview_outgoing".equals(tag)) {
+            candidate.setTextColor(ColorSettings.readableTextColor(color));
+            candidate.setBackground(round(color, 0, dp(18)));
+        }
+        if (candidate instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) candidate;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyColorPreviewToView(group.getChildAt(i), key, color);
             }
         }
     }
