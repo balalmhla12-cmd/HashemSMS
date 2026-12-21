@@ -106,15 +106,21 @@ final class ColorSettings {
     }
 
     static void showPicker(Activity activity, String key, String label, int defaultResource) {
-        showPicker(activity, key, label, defaultResource, null);
+        showPickerInternal(activity, key, label, defaultResource, null, null, null);
     }
 
     static void showPicker(Activity activity, String key, String label, int defaultResource, Runnable onSaved) {
-        showPicker(activity, key, label, defaultResource, null, onSaved);
+        showPickerInternal(activity, key, label, defaultResource, null, onSaved, null);
     }
 
     static void showPicker(Activity activity, String key, String label, int defaultResource,
                           java.util.function.IntConsumer onPreview, Runnable onDismiss) {
+        showPickerInternal(activity, key, label, defaultResource, onPreview, null, onDismiss);
+    }
+
+    private static void showPickerInternal(Activity activity, String key, String label, int defaultResource,
+                                           java.util.function.IntConsumer onPreview, Runnable onSaved,
+                                           Runnable onDismiss) {
         final int defaultColor = ContextCompat.getColor(activity, defaultResource);
         final int[] selected = {get(activity, key, defaultResource)};
         LinearLayout panel = new LinearLayout(activity);

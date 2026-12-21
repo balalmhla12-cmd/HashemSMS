@@ -376,11 +376,11 @@ public final class SettingsActivity extends AppCompatActivity {
             candidate.setBackground(round(color, col(R.color.card_stroke), dp(16)));
         }
         if (ColorSettings.INCOMING.equals(key) && "preview_incoming".equals(tag)) {
-            candidate.setTextColor(ColorSettings.readableTextColor(color));
+            if (candidate instanceof TextView) ((TextView) candidate).setTextColor(ColorSettings.readableTextColor(color));
             candidate.setBackground(round(color, 0, dp(18)));
         }
         if (ColorSettings.OUTGOING.equals(key) && "preview_outgoing".equals(tag)) {
-            candidate.setTextColor(ColorSettings.readableTextColor(color));
+            if (candidate instanceof TextView) ((TextView) candidate).setTextColor(ColorSettings.readableTextColor(color));
             candidate.setBackground(round(color, 0, dp(18)));
         }
         if (candidate instanceof android.view.ViewGroup) {
