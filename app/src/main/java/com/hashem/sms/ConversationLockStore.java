@@ -23,8 +23,13 @@ final class ConversationLockStore {
                 .getBoolean(key(address), false);
     }
 
-    static void setLocked(Context context, String address, boolean locked) {
-        if (context == null || address == null || address.trim().isEmpty()) return;
+    static boolean setLocked(Context context, String address, boolean locked) {
+        if (context == null || address == null || address.trim().isEmpty()) return false;
+        if (locked) {
+            android.app.KeyguardManager keyguard = (android.app.KeyguardManager)
+                    context.getSystemService(Context.KEYGUARD_SERVICE);
+            if (keyguard == null || !keyguard.isDeviceSecure()) return false;
+        }
         android.content.SharedPreferences.Editor editor = context.getApplicationContext()
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         if (locked) editor.putBoolean(key(address), true);
@@ -32,5 +37,6 @@ final class ConversationLockStore {
         editor.apply();
         ConversationListCache.invalidateAll();
         if (locked) NotificationHelper.cancelConversationNotification(context, address);
+        return true;
     }
 }
