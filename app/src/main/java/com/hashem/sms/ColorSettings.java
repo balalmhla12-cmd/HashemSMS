@@ -224,7 +224,7 @@ final class ColorSettings {
                 .setTitle(R.string.color_picker_title)
                 .setView(panel)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, which) -> save(activity, key, selected[0]))
+                .setPositiveButton(android.R.string.ok, (d, which) -> { save(activity, key, selected[0]); if (onSaved != null) onSaved.run(); })
                 .create();
         reset.setOnClickListener(v -> {
             selected[0] = defaultColor;
