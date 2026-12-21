@@ -193,7 +193,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
 void setSelectedReadState(ArrayList<String> addresses,boolean markRead){
  boolean isDefault=getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(this));
  for(String address:addresses){
-  if(markRead)db.markThreadRead(address);else db.setThreadReadState(address,false);
+  db.setThreadReadState(address,markRead);
   if(isDefault){ContentValues values=new ContentValues();values.put(Telephony.Sms.READ,markRead?1:0);values.put(Telephony.Sms.SEEN,markRead?1:0);
    try{getContentResolver().update(Telephony.Sms.CONTENT_URI,values,Telephony.Sms.ADDRESS+"=? AND "+Telephony.Sms.TYPE+"=?",new String[]{address,String.valueOf(Telephony.Sms.MESSAGE_TYPE_INBOX)});}
    catch(Exception error){android.util.Log.e("HashemSMS","Unable to synchronize selected conversation read state with Android SMS provider",error);}
