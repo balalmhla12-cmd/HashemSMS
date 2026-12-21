@@ -147,7 +147,7 @@ public final class HashemBackupManagerTest {
 
         ByteArrayOutputStream validBackup = new ByteArrayOutputStream();
         HashemBackupManager.exportBackup(context, validBackup);
-        byte[] futureBackup = withFutureDatabaseVersion(validBackup.toByteArray(), 13);
+        byte[] futureBackup = withFutureDatabaseVersion(validBackup.toByteArray(), 14);
 
         Map<String, String> tablesBefore = snapshotDatabaseTables();
         Map<String, String> filesBefore = snapshotFiles(context.getFilesDir());
