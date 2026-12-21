@@ -176,7 +176,50 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  void toggleSelectedArchived(){ArrayList<String>a=selectedConversationSnapshot();if(a.isEmpty())return;boolean value=!"archived".equals(filter);for(String address:a)db.setConversationFlag(address,"archived",value);Toast.makeText(this,value?"تمت أرشفة المحادثات المحددة":"تم إلغاء أرشفة المحادثات المحددة",Toast.LENGTH_SHORT).show();finishSelectionAction();}
  void toggleSelectedLocked(){ArrayList<String>a=selectedConversationSnapshot();if(a.isEmpty())return;boolean unlock=ConversationLockStore.isLocked(this,a.get(0));if(!unlock){android.app.KeyguardManager k=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);if(k==null||!k.isDeviceSecure()){new AlertDialog.Builder(this).setTitle("تعذّر قفل المحادثات").setMessage("يجب إعداد قفل شاشة آمن للهاتف أولًا.").setPositiveButton("حسنًا",null).show();return;}for(String address:a)ConversationLockStore.setLocked(this,address,true);finishSelectionAction();return;}android.app.KeyguardManager k=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);if(k==null||!k.isDeviceSecure()){Toast.makeText(this,"لا يمكن إلغاء القفل دون قفل شاشة آمن للهاتف.",Toast.LENGTH_LONG).show();return;}Intent auth=k.createConfirmDeviceCredentialIntent("إلغاء قفل المحادثات","تحقق من هويتك لإلغاء قفل المحادثات المحددة.");if(auth==null){Toast.makeText(this,"تعذّر تشغيل التحقق من الهوية.",Toast.LENGTH_LONG).show();return;}pendingSelectionUnlockAddresses.clear();pendingSelectionUnlockAddresses.addAll(a);try{startActivityForResult(auth,REQUEST_SELECTION_UNLOCK);}catch(RuntimeException e){pendingSelectionUnlockAddresses.clear();Toast.makeText(this,"تعذّر بدء التحقق.",Toast.LENGTH_LONG).show();}}
  void confirmDeleteSelectedConversations(){ArrayList<String>a=selectedConversationSnapshot();if(a.isEmpty())return;int count=a.size();new AlertDialog.Builder(this).setTitle("حذف المحادثات").setMessage(count==1?"هل تريد حذف هذه المحادثة؟ سيتم نقل رسائلها إلى المهملات.":"هل تريد حذف "+count+" محادثات؟ سيتم نقل رسائلها إلى المهملات.").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d,w)->{for(String address:a)db.deleteThread(address);finishSelectionAction();}).show();}
- void showSelectedConversationMore(View anchor){ArrayList<String>a=selectedConversationSnapshot();if(a.isEmpty())return;boolean blocked=db.isConversationBlocked(a.get(0));PopupMenu menu=new PopupMenu(this,anchor);menu.getMenu().add(0,1,0,blocked?"إلغاء الحظر":"حظر");menu.setOnMenuItemClickListener(item->{if(item.getItemId()==1){for(String address:a)db.setConversationFlag(address,"blocked",!blocked);finishSelectionAction();return true;}return false;});menu.show();}
+ void showSelectedConversationMore(View anchor){
+ ArrayList<String> addresses=selectedConversationSnapshot();if(addresses.isEmpty())return;
+ String first=addresses.get(0);boolean unread=db.hasUnreadIncomingMessages(first);boolean blocked=db.isConversationBlocked(first);
+ PopupMenu menu=new PopupMenu(this,anchor);
+ menu.getMenu().add(0,1,0,unread?"تمييز كمقروءة":"تمييز كغير مقروءة");
+ menu.getMenu().add(0,2,1,blocked?"إلغاء الحظر":"حظر");
+ menu.getMenu().add(0,3,2,"حذف جهة الاتصال");
+ menu.setOnMenuItemClickListener(item->{
+  if(item.getItemId()==1){setSelectedReadState(addresses,unread);return true;}
+  if(item.getItemId()==2){for(String address:addresses)db.setConversationFlag(address,"blocked",!blocked);finishSelectionAction();return true;}
+  if(item.getItemId()==3){showSelectedContactDeletionChooser(addresses);return true;}
+  return false;
+ });menu.show();
+}
+void setSelectedReadState(ArrayList<String> addresses,boolean markRead){
+ boolean isDefault=getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(this));
+ for(String address:addresses){
+  if(markRead)db.markThreadRead(address);else db.setThreadReadState(address,false);
+  if(isDefault){ContentValues values=new ContentValues();values.put(Telephony.Sms.READ,markRead?1:0);values.put(Telephony.Sms.SEEN,markRead?1:0);
+   try{getContentResolver().update(Telephony.Sms.CONTENT_URI,values,Telephony.Sms.ADDRESS+"=? AND "+Telephony.Sms.TYPE+"=?",new String[]{address,String.valueOf(Telephony.Sms.MESSAGE_TYPE_INBOX)});}
+   catch(Exception error){android.util.Log.e("HashemSMS","Unable to synchronize selected conversation read state with Android SMS provider",error);}
+  }
+ }
+ finishSelectionAction();
+}
+void showSelectedContactDeletionChooser(ArrayList<String> addresses){
+ if(checkSelfPermission("android.permission.READ_CONTACTS")!=PackageManager.PERMISSION_GRANTED){Toast.makeText(this,"يلزم السماح بقراءة جهات الاتصال للعثور على جهة الاتصال.",Toast.LENGTH_LONG).show();return;}
+ ArrayList<String> numbers=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
+ for(String address:addresses){if(address==null||address.trim().isEmpty()||numbers.contains(address))continue;numbers.add(address);String name=contactName(address);labels.add(name==null||name.trim().isEmpty()?address:name+" · "+address);}
+ if(numbers.isEmpty())return;
+ new AlertDialog.Builder(this).setTitle("اختر جهة الاتصال").setItems(labels.toArray(new String[0]),(dialog,which)->launchSystemContactDelete(numbers.get(which))).setNegativeButton("إلغاء",null).show();
+}
+void launchSystemContactDelete(String address){
+ android.database.Cursor cursor=null;
+ try{
+  Uri lookup=Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,Uri.encode(address));
+  cursor=getContentResolver().query(lookup,new String[]{ContactsContract.PhoneLookup._ID,ContactsContract.Contacts.LOOKUP_KEY},null,null,null);
+  if(cursor==null||!cursor.moveToFirst()){Toast.makeText(this,"لم يتم العثور على جهة اتصال لهذا الرقم.",Toast.LENGTH_LONG).show();return;}
+  long contactId=cursor.getLong(0);String lookupKey=cursor.getString(1);Uri contactUri=ContactsContract.Contacts.getLookupUri(contactId,lookupKey);
+  if(contactUri==null){Toast.makeText(this,"تعذّر فتح جهة الاتصال.",Toast.LENGTH_LONG).show();return;}
+  startActivity(new Intent(Intent.ACTION_DELETE,contactUri));
+ }catch(Exception error){android.util.Log.e("HashemSMS","Unable to launch Android contact deletion confirmation",error);Toast.makeText(this,"تعذّر فتح شاشة حذف جهة الاتصال.",Toast.LENGTH_LONG).show();}
+ finally{if(cursor!=null)cursor.close();}
+}
   void toggleConversationSelection(String address){if(address==null||address.isEmpty())return;if(selectedConversationAddresses.contains(address))selectedConversationAddresses.remove(address);else selectedConversationAddresses.add(address);if(selectedConversationAddresses.isEmpty()){conversationSelectionMode=false;conversationSelectionFilter="";}updateConversationSelectionBar();notifyConversationRowsChanged(java.util.Collections.singletonList(address));}
  void clearConversationSelection(){ArrayList<String> changed=new ArrayList<>(selectedConversationAddresses);conversationSelectionMode=false;conversationSelectionFilter="";selectedConversationAddresses.clear();updateConversationSelectionBar();notifyConversationRowsChanged(changed);}
  void toggleSelectAllConversations(){if(!conversationSelectionMode||threadAdapter==null)return;ArrayList<String> changed=new ArrayList<>(selectedConversationAddresses);boolean allSelected=!threadAdapter.getCurrentList().isEmpty();for(ThreadItem item:threadAdapter.getCurrentList())if(!selectedConversationAddresses.contains(item.address)){allSelected=false;break;}if(allSelected)selectedConversationAddresses.clear();else for(ThreadItem item:threadAdapter.getCurrentList())selectedConversationAddresses.add(item.address);for(ThreadItem item:threadAdapter.getCurrentList())changed.add(item.address);if(selectedConversationAddresses.isEmpty()){conversationSelectionMode=false;conversationSelectionFilter="";}updateConversationSelectionBar();notifyConversationRowsChanged(changed);}
