@@ -71,11 +71,11 @@ public final class SettingsActivity extends AppCompatActivity {
         conversationBackgroundCameraLauncher = registerForActivityResult(
                 new ActivityResultContracts.TakePicture(), success -> {
                     Uri captured = pendingConversationBackgroundCameraUri;
-                    pendingConversationBackgroundCameraUri = null;
                     if (success && captured != null) saveConversationBackground(captured);
                     else if (captured != null) {
                         try { getContentResolver().delete(captured, null, null); }
                         catch (Exception ignored) {}
+                        pendingConversationBackgroundCameraUri = null;
                     }
                 });
         build();
@@ -297,6 +297,7 @@ public final class SettingsActivity extends AppCompatActivity {
         messagePreview.setPadding(dp(12), dp(10), dp(12), dp(10));
         messagePreview.setTag("conversation_preview");
         messagePreview.setBackground(round(ColorSettings.conversationBackground(this), col(R.color.card_stroke), dp(16)));
+        applyConversationBackgroundImagePreview(messagePreview);
         TextView incoming = txt(getString(R.string.settings_preview_incoming), 14);
         int incomingColor = ColorSettings.get(this, ColorSettings.INCOMING, R.color.bubble_in);
         incoming.setTextColor(ColorSettings.readableTextColor(incomingColor));
@@ -449,6 +450,7 @@ public final class SettingsActivity extends AppCompatActivity {
             }
             ColorSettings.saveBackgroundImagePath(this, destination.getAbsolutePath());
             Toast.makeText(this, R.string.color_background_image_saved, Toast.LENGTH_SHORT).show();
+            showColorSettings();
         } catch (Exception e) {
             if (destination.exists()) destination.delete();
             Toast.makeText(this, R.string.color_background_image_failed, Toast.LENGTH_LONG).show();
@@ -469,6 +471,35 @@ public final class SettingsActivity extends AppCompatActivity {
         }
         ColorSettings.clearBackgroundImagePath(this);
         Toast.makeText(this, R.string.color_background_image_removed, Toast.LENGTH_SHORT).show();
+        showColorSettings();
+    }
+
+    private void applyConversationBackgroundImagePreview(View preview) {
+        String path = ColorSettings.backgroundImagePath(this);
+        if (path == null || path.trim().isEmpty()) return;
+        try {
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(path, bounds);
+            int width = Math.max(1, getResources().getDisplayMetrics().widthPixels);
+            int height = Math.max(1, dp(180));
+            int sample = 1;
+            while (bounds.outWidth / (sample * 2) >= width
+                    && bounds.outHeight / (sample * 2) >= height) sample *= 2;
+            android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+            options.inSampleSize = sample;
+            options.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(path, options);
+            if (bitmap != null) {
+                android.graphics.drawable.BitmapDrawable drawable =
+                        new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
+                drawable.setGravity(Gravity.FILL);
+                preview.setBackground(drawable);
+            }
+        } catch (RuntimeException ignored) {
+            preview.setBackground(round(ColorSettings.conversationBackground(this),
+                    col(R.color.card_stroke), dp(16)));
+        }
     }
 
     private void refreshColorPreviews(LinearLayout panel) {
