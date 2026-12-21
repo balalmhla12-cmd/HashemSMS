@@ -35,7 +35,7 @@ import java.util.zip.ZipOutputStream;
 /** Versioned, integrity-checked backup of all app database tables and referenced MMS files. */
 final class HashemBackupManager {
     private static final int ARCHIVE_VERSION = 1;
-    private static final int DATABASE_VERSION = 12;
+    private static final int DATABASE_VERSION = 13;
     private static final long MAX_ARCHIVE_BYTES = 1024L * 1024L * 1024L;
     private static final long MAX_ENTRY_BYTES = 512L * 1024L * 1024L;
     private static final String ATTACHMENT_PREFIX = "backup://attachments/";
