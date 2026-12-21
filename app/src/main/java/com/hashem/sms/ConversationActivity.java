@@ -31,7 +31,7 @@ import com.google.mlkit.nl.languageid.*;
 import com.google.mlkit.nl.translate.*;
 import com.google.mlkit.common.model.DownloadConditions;
 
-public class ConversationActivity extends androidx.activity.ComponentActivity {
+public class ConversationActivity extends androidx.appcompat.app.AppCompatActivity {
     Db db; String address; LinearLayout root; RecyclerView messages; ConversationAdapter messageAdapter; EditText search, composer; TextView selectionTitle; ActionMode actionMode; final ArrayList<Long> selected = new ArrayList<>();
     private static final ExecutorService MESSAGE_EXECUTOR = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -258,12 +258,11 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
         
         root.addView(messages,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerRow.setPadding(UiResources.dp(this,4),UiResources.dp(this,5),UiResources.dp(this,6),UiResources.dp(this,5));
-        LinearLayout leftTools=new LinearLayout(this);leftTools.setOrientation(LinearLayout.VERTICAL);leftTools.setGravity(Gravity.CENTER);leftTools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton attachment=iconActionButton(R.drawable.ic_add,"المرفقات",false);attachment.setScaleType(ImageView.ScaleType.CENTER_INSIDE);attachment.setPadding(UiResources.dp(this,7),UiResources.dp(this,7),UiResources.dp(this,7),UiResources.dp(this,7));leftTools.addView(attachment,new LinearLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,40)));
-        TextView quickReplies=new TextView(this);quickReplies.setText("ϟ");quickReplies.setTextSize(29);quickReplies.setTypeface(Typeface.DEFAULT,Typeface.BOLD);quickReplies.setGravity(Gravity.CENTER);quickReplies.setTextColor(UiResources.color(this,R.color.primary_variant));quickReplies.setBackground(rounded(UiResources.color(this,R.color.primary_container),UiResources.color(this,R.color.outline),22));quickReplies.setContentDescription("الردود السريعة");quickReplies.setOnClickListener(v->showQuickReplies());LinearLayout.LayoutParams quickRepliesLp=new LinearLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,40));quickRepliesLp.topMargin=UiResources.dp(this,3);leftTools.addView(quickReplies,quickRepliesLp);
-        composerRow.addView(leftTools,new LinearLayout.LayoutParams(UiResources.dp(this,44),-2));
-        LinearLayout composerField=new LinearLayout(this);composerField.setGravity(Gravity.CENTER_VERTICAL);composerField.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerField.setPadding(UiResources.dp(this,4),0,UiResources.dp(this,4),0);composerField.setBackground(rounded(UiResources.color(ConversationActivity.this,R.color.surface_variant),UiResources.color(ConversationActivity.this,R.color.search_border),30));LinearLayout.LayoutParams composerFieldLp=new LinearLayout.LayoutParams(0,-2,1);composerFieldLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),0);composerRow.addView(composerField,composerFieldLp);
-        composer=new EditText(this);composer.setHint("رسالة نصية");composer.setTextSize(16);composer.setMinLines(1);composer.setMaxLines(5);composer.setMaxHeight(UiResources.dp(this,120));composer.setVerticalScrollBarEnabled(true);composer.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);composer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);composer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);composer.setGravity(Gravity.TOP|Gravity.END);composer.setPadding(UiResources.dp(this,10),UiResources.dp(this,8),UiResources.dp(this,10),UiResources.dp(this,8));composer.setTextColor(UiResources.color(this,R.color.on_surface));composer.setHintTextColor(UiResources.color(this,R.color.on_surface_variant));composer.setBackgroundColor(UiResources.color(ConversationActivity.this,android.R.color.transparent));composerField.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout leftTools=new LinearLayout(this);leftTools.setOrientation(LinearLayout.HORIZONTAL);leftTools.setGravity(Gravity.CENTER);leftTools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        ImageButton attachment=iconActionButton(R.drawable.ic_add,"المرفقات",false);attachment.setScaleType(ImageView.ScaleType.CENTER_INSIDE);attachment.setPadding(UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6));leftTools.addView(attachment,new LinearLayout.LayoutParams(UiResources.dp(this,34),UiResources.dp(this,34)));
+        TextView quickReplies=new TextView(this);quickReplies.setText("ϟ");quickReplies.setTextSize(25);quickReplies.setTypeface(Typeface.DEFAULT,Typeface.BOLD);quickReplies.setGravity(Gravity.CENTER);quickReplies.setTextColor(UiResources.color(this,R.color.primary_variant));quickReplies.setBackground(rounded(UiResources.color(this,R.color.primary_container),UiResources.color(this,R.color.outline),20));quickReplies.setContentDescription("الردود السريعة");quickReplies.setOnClickListener(v->showQuickReplies());LinearLayout.LayoutParams quickRepliesLp=new LinearLayout.LayoutParams(UiResources.dp(this,34),UiResources.dp(this,34));quickRepliesLp.leftMargin=UiResources.dp(this,4);leftTools.addView(quickReplies,quickRepliesLp);
+        LinearLayout composerField=new LinearLayout(this);composerField.setGravity(Gravity.CENTER_VERTICAL);composerField.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerField.setMinimumHeight(UiResources.dp(this,68));composerField.setPadding(UiResources.dp(this,5),UiResources.dp(this,4),UiResources.dp(this,5),UiResources.dp(this,4));composerField.setBackground(rounded(UiResources.color(ConversationActivity.this,R.color.surface_variant),UiResources.color(ConversationActivity.this,R.color.search_border),30));LinearLayout.LayoutParams composerFieldLp=new LinearLayout.LayoutParams(0,-2,1);composerFieldLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),0);composerRow.addView(composerField,composerFieldLp);composerField.addView(leftTools,new LinearLayout.LayoutParams(-2,-2));
+        composer=new EditText(this);composer.setHint("رسالة نصية");composer.setTextSize(16);composer.setMinLines(2);composer.setMaxLines(5);composer.setMinimumHeight(UiResources.dp(this,56));composer.setMaxHeight(UiResources.dp(this,120));composer.setVerticalScrollBarEnabled(true);composer.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);composer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);composer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);composer.setGravity(Gravity.TOP|Gravity.END);composer.setPadding(UiResources.dp(this,10),UiResources.dp(this,8),UiResources.dp(this,10),UiResources.dp(this,8));composer.setTextColor(UiResources.color(this,R.color.on_surface));composer.setHintTextColor(UiResources.color(this,R.color.on_surface_variant));composer.setBackgroundColor(UiResources.color(ConversationActivity.this,android.R.color.transparent));composerField.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
         ImageButton emoji=iconActionButton(R.drawable.ic_emoji,"إدراج رمز تعبيري",false);emoji.setOnClickListener(v->showEmojiPicker());LinearLayout.LayoutParams emojiLp=new LinearLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,42));emojiLp.setMargins(UiResources.dp(this,2),0,UiResources.dp(this,2),0);composerField.addView(emoji,emojiLp);
         LinearLayout simButtons=new LinearLayout(this);simButtons.setOrientation(LinearLayout.VERTICAL);simButtons.setGravity(Gravity.CENTER);simButtons.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);LinearLayout.LayoutParams simButtonsLp=new LinearLayout.LayoutParams(UiResources.dp(this,124),-2);simButtonsLp.leftMargin=UiResources.dp(this,4);composerRow.addView(simButtons,simButtonsLp);refreshSimSendButtons(simButtons);
         composer.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){attachment.setImageResource(s.length()==0?R.drawable.ic_add:android.R.drawable.ic_menu_close_clear_cancel);attachment.setContentDescription(s.length()==0?"المرفقات":"مسح النص");attachment.setPadding(UiResources.dp(ConversationActivity.this,s.length()==0?7:9),UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,s.length()==0?7:9),UiResources.dp(ConversationActivity.this,8));}public void afterTextChanged(Editable e){}});
@@ -302,8 +301,9 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
                     :display!=null&&!display.toString().trim().isEmpty()?display.toString().trim()
                     :"SIM "+(info.getSimSlotIndex()+1);
             final int subscriptionId=info.getSubscriptionId();
+            label=localizedSimLabel(label,info.getSimSlotIndex());
             Button send=actionButton(label,true);
-            send.setTextSize(12);
+            send.setTextSize(10);
             send.setSingleLine(true);
             send.setEllipsize(android.text.TextUtils.TruncateAt.END);
             send.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_send,0,0,0);
@@ -314,10 +314,20 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
                         .putInt(SimPreferenceKey.forAddress(address),subscriptionId).apply();
                 send();
             });
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,48));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,42));
             if(i>0)lp.topMargin=UiResources.dp(this,5);
             container.addView(send,lp);
         }
+    }
+
+    private String localizedSimLabel(String raw,int slot){
+        String value=raw==null?"":raw.trim();
+        String normalized=value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
+        if(normalized.contains("sabafon")||normalized.contains("سبأفون"))return "سبأفون";
+        if(normalized.contains("yemenmobile")||normalized.contains("يمنموبايل"))return "يمن موبايل";
+        if(normalized.equals("you")||normalized.contains("youtel"))return "يو";
+        if(value.isEmpty()||normalized.matches("sim[0-9]*"))return "الشريحة "+(slot+1);
+        return value;
     }
 
     private void loadOlderMessages(){
@@ -527,24 +537,22 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
         @Override public RecyclerView.ViewHolder onCreateViewHolder(android.view.ViewGroup parent,int viewType){
             if(viewType==TYPE_EMPTY){TextView empty=tv("ابدأ المحادثة",16);empty.setGravity(Gravity.CENTER);empty.setCompoundDrawablesWithIntrinsicBounds(0,android.R.drawable.ic_dialog_email,0,0);empty.setCompoundDrawablePadding(UiResources.dp(ConversationActivity.this,12));return new EmptyHolder(empty);}
             if(viewType==TYPE_DATE){TextView date=tv("",12);date.setGravity(Gravity.CENTER);date.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_surface_variant));date.setPadding(0,UiResources.dp(ConversationActivity.this,10),0,UiResources.dp(ConversationActivity.this,8));return new DateHolder(date);}
-            LinearLayout line=new LinearLayout(ConversationActivity.this);line.setGravity(Gravity.START);line.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);line.setPadding(8,3,8,3);
+            LinearLayout line=new LinearLayout(ConversationActivity.this);line.setGravity(Gravity.RIGHT);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setPadding(8,3,8,3);
             LinearLayout column=new LinearLayout(ConversationActivity.this);column.setOrientation(LinearLayout.VERTICAL);column.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             LinearLayout bubble=new LinearLayout(ConversationActivity.this);bubble.setOrientation(LinearLayout.VERTICAL);bubble.setPadding(16,8,16,8);
             ImageView media=new ImageView(ConversationActivity.this);media.setAdjustViewBounds(true);media.setMaxWidth(UiResources.dp(ConversationActivity.this,240));media.setMaxHeight(UiResources.dp(ConversationActivity.this,240));media.setScaleType(ImageView.ScaleType.CENTER_CROP);media.setVisibility(View.GONE);bubble.addView(media,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,220),UiResources.dp(ConversationActivity.this,180)));
             TextView body=tv("",17);body.setPadding(UiResources.dp(ConversationActivity.this,18),UiResources.dp(ConversationActivity.this,2),UiResources.dp(ConversationActivity.this,18),0);body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels-80*getResources().getDisplayMetrics().density));
             TextView meta=tv("",11);meta.setPadding(UiResources.dp(ConversationActivity.this,18),0,UiResources.dp(ConversationActivity.this,18),UiResources.dp(ConversationActivity.this,2));meta.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);bubble.addView(body);bubble.addView(meta);
             Button otp=actionButton("نسخ الرمز",false);otp.setTextSize(12);otp.setMinHeight(UiResources.dp(ConversationActivity.this,32));otp.setMinimumHeight(UiResources.dp(ConversationActivity.this,32));otp.setVisibility(View.GONE);
-            Button retry=actionButton("إعادة المحاولة",false);retry.setTextSize(12);retry.setMinHeight(UiResources.dp(ConversationActivity.this,32));retry.setMinimumHeight(UiResources.dp(ConversationActivity.this,32));retry.setVisibility(View.GONE);
             LinearLayout.LayoutParams bubbleLp=new LinearLayout.LayoutParams(-2,-2);bubbleLp.setMargins(8,4,8,2);column.addView(bubble,bubbleLp);
             column.addView(otp,new LinearLayout.LayoutParams(-2,UiResources.dp(ConversationActivity.this,32)));
-            column.addView(retry,new LinearLayout.LayoutParams(-2,UiResources.dp(ConversationActivity.this,32)));
             LinearLayout actions=new LinearLayout(ConversationActivity.this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);actions.setVisibility(View.GONE);
             ImageButton copy=messageActionIcon(R.drawable.ic_content_copy,"نسخ"),forward=messageActionIcon(R.drawable.ic_forward,"إعادة توجيه"),reply=messageActionIcon(android.R.drawable.ic_menu_edit,"تعديل"),star=messageActionIcon(R.drawable.ic_translate,"ترجمة"),more=messageActionIcon(R.drawable.ic_more_vert,"خيارات");
             int actionSize=UiResources.dp(ConversationActivity.this,40);
             for(ImageButton button:new ImageButton[]{copy,forward,reply,star,more}){LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(0,actionSize,1f);actionLp.setMargins(UiResources.dp(ConversationActivity.this,2),0,UiResources.dp(ConversationActivity.this,2),0);actions.addView(button,actionLp);}
             column.addView(actions,new LinearLayout.LayoutParams(-1,actionSize));
             TextView selector=tv("",18);selector.setGravity(Gravity.CENTER);selector.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selector.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_primary));selector.setVisibility(View.GONE);line.addView(selector,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,28),UiResources.dp(ConversationActivity.this,28)));line.addView(column,new LinearLayout.LayoutParams(-2,-2));
-            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,more,otp,retry,selector);
+            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,more,otp,selector);
         }
         @android.annotation.SuppressLint("RtlHardcoded")
         @Override public void onBindViewHolder(RecyclerView.ViewHolder holder,int position){
@@ -552,7 +560,7 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
             if(holder instanceof EmptyHolder){((EmptyHolder)holder).text.setText(item.emptyText);return;}
             if(holder instanceof DateHolder){((DateHolder)holder).text.setText(dateLabel(item.timestamp));return;}
             MessageHolder h=(MessageHolder)holder;boolean outgoing="out".equals(item.type);
-            h.line.setGravity((outgoing?Gravity.START:Gravity.END)|Gravity.CENTER_VERTICAL);h.column.setGravity(outgoing?Gravity.START:Gravity.END);
+            h.line.setGravity((outgoing?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);h.column.setGravity(outgoing?Gravity.RIGHT:Gravity.LEFT);
             String visibleBody=translatedMessageVisible.contains(item.id)?translatedMessageCache.get(item.id):item.body;
             if(visibleBody==null)visibleBody=item.body;
             h.body.setText(visibleBody);h.body.setTextSize(17f*messageTextScale);h.meta.setTextSize(11f*messageTextScale);h.body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);boolean bodyRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(visibleBody,0,visibleBody.length());h.body.setGravity(bodyRtl?Gravity.RIGHT:Gravity.LEFT);h.meta.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);h.meta.setTextIsSelectable(false);if(item.attachmentPath!=null){android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inSampleSize=4;android.graphics.Bitmap thumbnail=android.graphics.BitmapFactory.decodeFile(item.attachmentPath,options);if(thumbnail!=null){h.media.setImageBitmap(thumbnail);h.media.setVisibility(View.VISIBLE);}else h.media.setVisibility(View.GONE);}else h.media.setVisibility(View.GONE);
@@ -564,13 +572,12 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
             boolean isSelected=selected.contains(item.id);
             if(isSelected)bubbleBackground.setStroke(UiResources.dp(ConversationActivity.this,2),UiResources.color(ConversationActivity.this,R.color.primary_variant));
             h.bubble.setBackground(bubbleBackground);
-            h.actions.setVisibility(item.id==activeActionMessageId&&actionMode==null?View.VISIBLE:View.GONE);h.actions.setContentDescription("إجراءات الرسالة");for(int actionIndex=0;actionIndex<h.actions.getChildCount();actionIndex++){View action=h.actions.getChildAt(actionIndex);action.setScaleX(1f);action.setScaleY(1f);}for(View control:new View[]{h.otp,h.retry,h.selector}){control.setScaleX(messageTextScale);control.setScaleY(messageTextScale);}
+            h.actions.setVisibility(item.id==activeActionMessageId&&actionMode==null?View.VISIBLE:View.GONE);h.actions.setContentDescription("إجراءات الرسالة");LinearLayout.LayoutParams actionsLp=(LinearLayout.LayoutParams)h.actions.getLayoutParams();actionsLp.height=UiResources.dp(ConversationActivity.this,Math.round(40f*messageTextScale));h.actions.setLayoutParams(actionsLp);for(int actionIndex=0;actionIndex<h.actions.getChildCount();actionIndex++){View action=h.actions.getChildAt(actionIndex);LinearLayout.LayoutParams actionLp=(LinearLayout.LayoutParams)action.getLayoutParams();actionLp.height=UiResources.dp(ConversationActivity.this,Math.round(40f*messageTextScale));action.setLayoutParams(actionLp);action.setScaleX(messageTextScale);action.setScaleY(messageTextScale);}for(View control:new View[]{h.otp,h.selector}){control.setScaleX(messageTextScale);control.setScaleY(messageTextScale);} 
             h.selector.setGravity(Gravity.CENTER);h.selector.setVisibility(actionMode!=null?View.VISIBLE:View.GONE);h.selector.setText(isSelected?"✓":"");h.selector.setTextColor(UiResources.color(ConversationActivity.this,isSelected?R.color.on_primary:R.color.primary_variant));GradientDrawable selectorBackground=new GradientDrawable();selectorBackground.setShape(GradientDrawable.OVAL);selectorBackground.setColor(UiResources.color(ConversationActivity.this,isSelected?R.color.primary:R.color.surface_variant));selectorBackground.setStroke(UiResources.dp(ConversationActivity.this,1),UiResources.color(ConversationActivity.this,isSelected?R.color.primary:R.color.outline));h.selector.setBackground(selectorBackground);h.selector.setContentDescription(isSelected?"رسالة محددة":"تحديد الرسالة");
             h.selector.setOnClickListener(v->{if(actionMode!=null)toggleSelection(item.id);});
-            h.otp.setVisibility(View.GONE);h.retry.setVisibility(View.GONE);
+            h.otp.setVisibility(View.GONE);
             java.util.regex.Matcher otpMatcher=java.util.regex.Pattern.compile("(?<!\\d)(\\d{4,8})(?!\\d)").matcher(item.body);
             if(!outgoing&&otpMatcher.find()){String code=otpMatcher.group(1);h.otp.setVisibility(View.VISIBLE);h.otp.setOnClickListener(v->{((android.content.ClipboardManager)ConversationActivity.this.getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("رمز التحقق",code));Toast.makeText(ConversationActivity.this,"تم نسخ رمز التحقق",Toast.LENGTH_SHORT).show();});}
-            else if(outgoing&&isFailed(item.status)){h.retry.setVisibility(View.VISIBLE);h.retry.setOnClickListener(v->{if(item.attachmentPath!=null)retryMms(item);else dispatchSms(address,item.body,"RETRY",3000,4000,item.id);});}
             View.OnLongClickListener longPress=v->{toggleSelection(item.id);return true;};
             View.OnClickListener tap=v->{if(actionMode!=null)toggleSelection(item.id);else showActions(item.id);};
             h.bubble.setOnLongClickListener(longPress);h.body.setOnLongClickListener(longPress);h.meta.setOnLongClickListener(longPress);h.selector.setOnLongClickListener(longPress);
@@ -584,9 +591,9 @@ public class ConversationActivity extends androidx.activity.ComponentActivity {
     }
 
     private static final class MessageHolder extends RecyclerView.ViewHolder{
-        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,more;final Button otp,retry;
-        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton more,Button otp,Button retry,TextView selector){
-            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.more=more;this.otp=otp;this.retry=retry;this.selector=selector;
+        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,more;final Button otp;
+        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton more,Button otp,TextView selector){
+            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.more=more;this.otp=otp;this.selector=selector;
         }
     }
     private static final class EmptyHolder extends RecyclerView.ViewHolder{
