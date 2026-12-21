@@ -57,7 +57,7 @@ public class DbMigrationTest {
         Db db = new Db(context);
         SQLiteDatabase upgraded = db.getWritableDatabase();
 
-        assertEquals(12, upgraded.getVersion());
+        assertEquals(13, upgraded.getVersion());
         assertEquals(5, countRows(upgraded, "messages"));
         assertArrayEquals(new long[]{101, 102, 103, 104, 105}, messageIds(upgraded));
         assertEquals(987L, providerId(upgraded, 101));
@@ -96,7 +96,7 @@ public class DbMigrationTest {
         Db db = new Db(context);
         SQLiteDatabase fresh = db.getWritableDatabase();
 
-        assertEquals(12, fresh.getVersion());
+        assertEquals(13, fresh.getVersion());
         assertArrayEquals(V12_COLUMNS, columns(fresh, "messages"));
         assertArrayEquals(V10_ATTACHMENT_COLUMNS, columns(fresh, "message_attachments"));
         assertAttachmentIndex(fresh);
@@ -115,7 +115,7 @@ public class DbMigrationTest {
 
         Db second = new Db(context);
         SQLiteDatabase reopened = second.getWritableDatabase();
-        assertEquals(12, reopened.getVersion());
+        assertEquals(13, reopened.getVersion());
         assertEquals(5, countRows(reopened, "messages"));
         assertArrayEquals(new long[]{101, 102, 103, 104, 105}, messageIds(reopened));
         assertEquals(987L, providerId(reopened, 101));
@@ -141,7 +141,7 @@ public class DbMigrationTest {
 
         Db db = new Db(context);
         SQLiteDatabase upgraded = db.getWritableDatabase();
-        assertEquals(12, upgraded.getVersion());
+        assertEquals(13, upgraded.getVersion());
         assertEquals(1, countRows(upgraded, "messages"));
         assertMessage(upgraded, 77, "legacy MMS row", "out", "sent", 1, 1, 0);
         assertEquals(456L, providerId(upgraded, 77));
@@ -225,7 +225,7 @@ public class DbMigrationTest {
     public void openingPopulatedVersion13DatabasePreservesEveryTableSchemaAndAttachmentFile() throws Exception {
         Db creator = new Db(context);
         SQLiteDatabase original = creator.getWritableDatabase();
-        assertEquals(12, original.getVersion());
+        assertEquals(13, original.getVersion());
 
         ContentValues message = new ContentValues();
         message.put("id", 1201L);
@@ -264,7 +264,7 @@ public class DbMigrationTest {
                 "conversation_flags", "message_attachments", "bulk_campaigns", "bulk_campaign_recipients"
         };
         for (String table : tables) assertEquals("fixture table " + table, 1, countRows(original, table));
-        assertEquals(12, original.getVersion());
+        assertEquals(13, original.getVersion());
         java.util.List<String> schemaBefore = snapshotSchema(original);
         java.util.Map<String, java.util.List<String>> rowsBefore = new java.util.LinkedHashMap<>();
         for (String table : tables) rowsBefore.put(table, snapshotRows(original, table));
@@ -273,7 +273,7 @@ public class DbMigrationTest {
 
         Db reopenedDb = new Db(context);
         SQLiteDatabase reopened = reopenedDb.getWritableDatabase();
-        assertEquals(12, reopened.getVersion());
+        assertEquals(13, reopened.getVersion());
         assertEquals(schemaBefore, snapshotSchema(reopened));
         for (String table : tables) {
             assertEquals("rows changed in " + table, rowsBefore.get(table), snapshotRows(reopened, table));
@@ -381,7 +381,7 @@ public class DbMigrationTest {
 
         Db db = new Db(context);
         SQLiteDatabase upgraded = db.getWritableDatabase();
-        assertEquals(12, upgraded.getVersion());
+        assertEquals(13, upgraded.getVersion());
         assertEquals(1, countRows(upgraded, "messages"));
         assertArrayEquals(V12_COLUMNS, columns(upgraded, "messages"));
         assertMessage(upgraded, 88, "version 10 message", "out", "sent", 1, 0, 0);
@@ -435,7 +435,7 @@ public class DbMigrationTest {
 
         Db db = new Db(context);
         SQLiteDatabase upgraded = db.getWritableDatabase();
-        assertEquals(12, upgraded.getVersion());
+        assertEquals(13, upgraded.getVersion());
         assertEquals(1, countRows(upgraded, "messages"));
         assertArrayEquals(V12_COLUMNS, columns(upgraded, "messages"));
         assertMessage(upgraded, 89, "version 11 message", "out", "sent", 1, 0, 0);
