@@ -106,6 +106,10 @@ final class ColorSettings {
     }
 
     static void showPicker(Activity activity, String key, String label, int defaultResource) {
+        showPicker(activity, key, label, defaultResource, null);
+    }
+
+    static void showPicker(Activity activity, String key, String label, int defaultResource, Runnable onSaved) {
         final int defaultColor = ContextCompat.getColor(activity, defaultResource);
         final int[] selected = {get(activity, key, defaultResource)};
         LinearLayout panel = new LinearLayout(activity);
