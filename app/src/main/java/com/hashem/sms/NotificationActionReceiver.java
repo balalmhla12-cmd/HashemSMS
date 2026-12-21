@@ -27,6 +27,7 @@ public final class NotificationActionReceiver extends android.content.BroadcastR
   if(!NotificationHelper.ACTION_REPLY.equals(intent.getAction()))return;
   android.os.Bundle results=RemoteInput.getResultsFromIntent(intent);CharSequence reply=results==null?null:results.getCharSequence(NotificationHelper.REPLY_KEY);
   if(reply==null||reply.toString().trim().isEmpty())return;
+  if(ConversationLockStore.isLocked(app,address)){NotificationHelper.showConversationNotification(app,address);return;}
   String body=reply.toString().trim();int subId=-1;
   try{int candidate=SubscriptionManager.getDefaultSmsSubscriptionId();if(candidate>=0)subId=candidate;}catch(RuntimeException e){Log.w(TAG,"Unable to get default SMS subscription",e);}
   boolean started=SmsSending.sendSmsInBackground(app,new Db(app),address,body,"NOTIFICATION_REPLY",9000,10000,subId,false);
