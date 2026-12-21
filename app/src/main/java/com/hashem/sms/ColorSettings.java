@@ -123,47 +123,50 @@ final class ColorSettings {
                                            Runnable onDismiss) {
         final int defaultColor = ContextCompat.getColor(activity, defaultResource);
         final int[] selected = {get(activity, key, defaultResource)};
-        LinearLayout panel = new LinearLayout(activity);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 8));
+
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 8));
 
         TextView previewLabel = new TextView(activity);
         previewLabel.setText(R.string.color_picker_preview);
         previewLabel.setTextSize(14);
-        panel.addView(previewLabel);
+        content.addView(previewLabel);
 
         TextView preview = new TextView(activity);
         preview.setText(activity.getString(R.string.color_picker_preview_sample, label));
         preview.setGravity(Gravity.CENTER);
-        preview.setTextSize(18);
-        preview.setPadding(dp(activity, 12), dp(activity, 14), dp(activity, 12), dp(activity, 14));
-        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, dp(activity, 62));
-        previewLp.topMargin = dp(activity, 6);
-        previewLp.bottomMargin = dp(activity, 12);
-        panel.addView(preview, previewLp);
+        preview.setTextSize(17);
+        preview.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, dp(activity, 48));
+        previewLp.topMargin = dp(activity, 4);
+        previewLp.bottomMargin = dp(activity, 8);
+        content.addView(preview, previewLp);
 
         TextView hueLabel = new TextView(activity);
         hueLabel.setText(R.string.color_picker_hue);
-        panel.addView(hueLabel);
+        content.addView(hueLabel);
         HuePicker huePicker = new HuePicker(activity);
         huePicker.setContentDescription(activity.getString(R.string.color_picker_hue));
-        LinearLayout.LayoutParams hueLp = new LinearLayout.LayoutParams(-1, dp(activity, 30));
-        hueLp.topMargin = dp(activity, 6);
-        hueLp.bottomMargin = dp(activity, 12);
-        panel.addView(huePicker, hueLp);
+        LinearLayout.LayoutParams hueLp = new LinearLayout.LayoutParams(-1, dp(activity, 24));
+        hueLp.topMargin = dp(activity, 4);
+        hueLp.bottomMargin = dp(activity, 8);
+        content.addView(huePicker, hueLp);
 
         TextView shadeLabel = new TextView(activity);
         shadeLabel.setText(R.string.color_picker_shade);
-        panel.addView(shadeLabel);
+        content.addView(shadeLabel);
         ShadePicker shadePicker = new ShadePicker(activity);
         shadePicker.setContentDescription(activity.getString(R.string.color_picker_shade));
-        panel.addView(shadePicker, new LinearLayout.LayoutParams(-1, dp(activity, 174)));
+        LinearLayout.LayoutParams shadeLp = new LinearLayout.LayoutParams(-1, dp(activity, 116));
+        shadeLp.topMargin = dp(activity, 4);
+        content.addView(shadePicker, shadeLp);
 
         TextView presetLabel = new TextView(activity);
         presetLabel.setText("ألوان جاهزة");
         LinearLayout.LayoutParams presetLabelLp = new LinearLayout.LayoutParams(-1, -2);
-        presetLabelLp.topMargin = dp(activity, 12);
-        panel.addView(presetLabel, presetLabelLp);
+        presetLabelLp.topMargin = dp(activity, 8);
+        content.addView(presetLabel, presetLabelLp);
         GridLayout presets = new GridLayout(activity);
         presets.setColumnCount(6);
         final EditText[] hexInputRef = {null};
@@ -174,9 +177,9 @@ final class ColorSettings {
             swatch.setBackground(tintDrawable(activity, color));
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
-            lp.height = dp(activity, 38);
+            lp.height = dp(activity, 34);
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-            lp.setMargins(dp(activity, 2), dp(activity, 3), dp(activity, 2), dp(activity, 3));
+            lp.setMargins(dp(activity, 2), dp(activity, 2), dp(activity, 2), dp(activity, 2));
             presets.addView(swatch, lp);
             swatch.setOnClickListener(v -> {
                 selected[0] = color;
@@ -187,19 +190,19 @@ final class ColorSettings {
                 if (onPreview != null) onPreview.accept(color);
             });
         }
-        panel.addView(presets);
+        content.addView(presets);
 
         TextView hexLabel = new TextView(activity);
         hexLabel.setText(R.string.color_picker_hex);
         LinearLayout.LayoutParams hexLabelLp = new LinearLayout.LayoutParams(-1, -2);
-        hexLabelLp.topMargin = dp(activity, 8);
-        panel.addView(hexLabel, hexLabelLp);
+        hexLabelLp.topMargin = dp(activity, 6);
+        content.addView(hexLabel, hexLabelLp);
         EditText hexInput = new EditText(activity);
         hexInputRef[0] = hexInput;
         hexInput.setSingleLine(true);
         hexInput.setText(String.format(Locale.ROOT, "#%06X", selected[0] & 0xFFFFFF));
         hexInput.setHint("#1A73E8");
-        panel.addView(hexInput, new LinearLayout.LayoutParams(-1, dp(activity, 48)));
+        content.addView(hexInput, new LinearLayout.LayoutParams(-1, dp(activity, 44)));
 
         final boolean[] updatingHex = {false};
         Runnable[] sync = new Runnable[1];
@@ -237,12 +240,57 @@ final class ColorSettings {
         Button reset = new Button(activity);
         reset.setText(R.string.color_picker_reset);
         reset.setAllCaps(false);
-        panel.addView(reset);
+        reset.setSingleLine(false);
+        reset.setMinHeight(dp(activity, 48));
+        reset.setMinimumWidth(0);
+        reset.setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6));
+        reset.setTextColor(ContextCompat.getColor(activity, R.color.primary));
+        reset.setBackground(tintDrawable(activity, ContextCompat.getColor(activity, R.color.primary_container)));
+        LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(-1, -2);
+        resetLp.topMargin = dp(activity, 8);
+        content.addView(reset, resetLp);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+        footer.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
+
+        Button cancel = new Button(activity);
+        cancel.setText(android.R.string.cancel);
+        cancel.setAllCaps(false);
+        cancel.setMinHeight(dp(activity, 44));
+        cancel.setTextColor(ContextCompat.getColor(activity, R.color.on_surface));
+        Button confirm = new Button(activity);
+        confirm.setText(android.R.string.ok);
+        confirm.setAllCaps(false);
+        confirm.setMinHeight(dp(activity, 44));
+        confirm.setTextColor(ContextCompat.getColor(activity, R.color.on_primary));
+        confirm.setBackground(tintDrawable(activity, ContextCompat.getColor(activity, R.color.primary)));
+        LinearLayout.LayoutParams footerButtonLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        footerButtonLp.setMargins(dp(activity, 4), 0, dp(activity, 4), 0);
+        footer.addView(cancel, footerButtonLp);
+        footer.addView(confirm, footerButtonLp);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+        surface.setColor(ContextCompat.getColor(activity, R.color.surface));
+        surface.setCornerRadius(dp(activity, 20));
+        surface.setStroke(dp(activity, 1), ContextCompat.getColor(activity, R.color.outline));
+        root.setBackground(surface);
+        root.setClipToOutline(true);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(footer, new LinearLayout.LayoutParams(-1, -2));
+
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.color_picker_title)
-                .setView(panel)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, which) -> { save(activity, key, selected[0]); if (onSaved != null) onSaved.run(); })
+                .setView(root)
                 .create();
         reset.setOnClickListener(v -> {
             selected[0] = defaultColor;
@@ -252,8 +300,27 @@ final class ColorSettings {
             updateHex(hexInput, defaultColor);
             if (onPreview != null) onPreview.accept(defaultColor);
         });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        confirm.setOnClickListener(v -> {
+            save(activity, key, selected[0]);
+            if (onSaved != null) onSaved.run();
+            dialog.dismiss();
+        });
         if (onDismiss != null) dialog.setOnDismissListener(d -> onDismiss.run());
+        dialog.setOnShowListener(d -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+                window.setBackgroundDrawableResource(android.R.color.transparent);
+                window.setLayout(Math.min(screenWidth(activity) - dp(activity, 32), dp(activity, 520)),
+                        Math.min(screenHeight - dp(activity, 48), dp(activity, 620)));
+            }
+        });
         dialog.show();
+    }
+
+    private static int screenWidth(Context context) {
+        return context.getResources().getDisplayMetrics().widthPixels;
     }
 
     private static void updatePreview(TextView preview, String label, int color) {
