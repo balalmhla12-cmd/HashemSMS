@@ -2,7 +2,7 @@ name: Build HashemSMS APK
 
 on:
   push:
-    branches: [main, phase1-ui, work/hashemsms-integration, integration/2026-12-05, feature/711-sponsor-only, feature/bulk-ui-android-studio]
+    branches: [main, phase1-ui, work/hashemsms-integration, integration/2026-12-05, feature/711-sponsor-only, feature/bulk-ui-android-studio, feature/settings-ui]
   pull_request:
     branches: [main, integration/hashemsms-unified-2026-12-11]
   workflow_dispatch:
