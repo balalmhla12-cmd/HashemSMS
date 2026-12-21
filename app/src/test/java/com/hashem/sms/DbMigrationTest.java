@@ -92,7 +92,7 @@ public class DbMigrationTest {
     }
 
     @Test
-    public void freshInstallCreatesVersion12ColumnsAndRequiredIndexes() {
+    public void freshInstallCreatesVersion13ColumnsAndRequiredIndexes() {
         Db db = new Db(context);
         SQLiteDatabase fresh = db.getWritableDatabase();
 
@@ -222,7 +222,7 @@ public class DbMigrationTest {
 
 
     @Test
-    public void openingPopulatedVersion12DatabasePreservesEveryTableSchemaAndAttachmentFile() throws Exception {
+    public void openingPopulatedVersion13DatabasePreservesEveryTableSchemaAndAttachmentFile() throws Exception {
         Db creator = new Db(context);
         SQLiteDatabase original = creator.getWritableDatabase();
         assertEquals(12, original.getVersion());
@@ -590,6 +590,44 @@ public class DbMigrationTest {
 
         ConversationActivity.pruneSelection(selected, Collections.emptyList());
         assertTrue(selected.isEmpty());
+    }
+ 
+    @Test
+    public void upgradesVersion12WithPinnedDefaultAndStablePinnedOrdering() {
+        SQLiteDatabase old = context.openOrCreateDatabase("hashem.db", Context.MODE_PRIVATE, null);
+        old.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,address TEXT,body TEXT,type TEXT,status TEXT,ts INTEGER,provider_id INTEGER,read INTEGER DEFAULT 0,star INTEGER DEFAULT 0,trash INTEGER NOT NULL DEFAULT 0,bulk_campaign_id INTEGER)");
+        old.execSQL("CREATE TABLE groups(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE)");
+        old.execSQL("CREATE TABLE group_members(gid INTEGER,address TEXT,name TEXT,PRIMARY KEY(gid,address))");
+        old.execSQL("CREATE TABLE schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,address TEXT,body TEXT,at INTEGER)");
+        old.execSQL("CREATE TABLE forward_rules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,destination TEXT NOT NULL)");
+        old.execSQL("CREATE TABLE conversation_flags(address TEXT PRIMARY KEY,archived INTEGER NOT NULL DEFAULT 0,blocked INTEGER NOT NULL DEFAULT 0)");
+        old.execSQL("INSERT INTO conversation_flags(address,archived,blocked) VALUES('+967700000001',0,0)");
+        old.execSQL("INSERT INTO messages(address,body,type,status,ts) VALUES('+967700000001','older','in','received',100)");
+        old.execSQL("INSERT INTO messages(address,body,type,status,ts) VALUES('+967700000002','newer','in','received',200)");
+        old.setVersion(12);
+        old.close();
+
+        Db db = new Db(context);
+        SQLiteDatabase upgraded = db.getWritableDatabase();
+        assertEquals(13, upgraded.getVersion());
+        try (Cursor flags = upgraded.rawQuery("SELECT pinned FROM conversation_flags WHERE address='+967700000001'", null)) {
+            assertTrue(flags.moveToFirst());
+            assertEquals(0, flags.getInt(0));
+        }
+        assertFalse(db.isConversationPinned("+967700000001"));
+        db.setConversationPinned("+967700000001", true);
+        assertTrue(db.isConversationPinned("+967700000001"));
+        try (Cursor rows = db.listThreads("all")) {
+            assertTrue(rows.moveToFirst());
+            assertEquals("+967700000001", rows.getString(rows.getColumnIndexOrThrow("address")));
+            assertEquals(1, rows.getInt(rows.getColumnIndexOrThrow("conversation_pinned")));
+            assertTrue(rows.moveToNext());
+            assertEquals("+967700000002", rows.getString(rows.getColumnIndexOrThrow("address")));
+            assertEquals(0, rows.getInt(rows.getColumnIndexOrThrow("conversation_pinned")));
+        }
+        db.setConversationPinned("+967700000001", false);
+        assertFalse(db.isConversationPinned("+967700000001"));
+        db.close();
     }
 
 }
