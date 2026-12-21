@@ -71,6 +71,15 @@
     <string name="attachment_ready_contact">جهة اتصال جاهزة · %1$s</string>
     <string name="current_location_message">موقعي الحالي: %1$s</string>
     <string name="color_picker_reset">استعادة الافتراضي</string>
+    <string name="color_background_image">صورة خلفية المحادثة</string>
+    <string name="color_background_image_desc">تغيير صورة الخلفية داخل المحادثات فقط.</string>
+    <string name="color_background_image_add">إضافة صورة</string>
+    <string name="color_background_image_remove">إزالة</string>
+    <string name="color_background_image_camera">الكاميرا</string>
+    <string name="color_background_image_gallery">المعرض</string>
+    <string name="color_background_image_saved">تم حفظ صورة خلفية المحادثة.</string>
+    <string name="color_background_image_removed">تمت إزالة صورة خلفية المحادثة.</string>
+    <string name="color_background_image_failed">تعذّر حفظ الصورة. حاول اختيار صورة أخرى.</string>
 
     <string name="translation_busy">تجري ترجمة رسالة أخرى، انتظر قليلًا.</string>
     <string name="translation_already_arabic">هذه الرسالة تحتوي على نص عربي بالفعل.</string>
