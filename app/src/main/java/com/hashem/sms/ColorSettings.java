@@ -31,6 +31,7 @@ final class ColorSettings {
     static final String CONVERSATION_BACKGROUND = "conversation_background";
     static final String SIM_ONE = "sim_one";
     static final String SIM_TWO = "sim_two";
+    static final String BACKGROUND_IMAGE_PATH = "conversation_background_image_path";
     private static final String PREFS = "hashem_color_preferences";
     private static final String PREFIX = "color_";
     private static final int[] PRESETS = {
@@ -54,6 +55,21 @@ final class ColorSettings {
     static void reset(Context context, String key) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(PREFIX + key).apply();
+    }
+
+    static String backgroundImagePath(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(BACKGROUND_IMAGE_PATH, null);
+    }
+
+    static void saveBackgroundImagePath(Context context, String path) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(BACKGROUND_IMAGE_PATH, path).apply();
+    }
+
+    static void clearBackgroundImagePath(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(BACKGROUND_IMAGE_PATH).apply();
     }
 
     static int conversationBackground(Context context) {
