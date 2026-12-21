@@ -76,6 +76,7 @@ final class NotificationHelper {
   try{
    Db db=new Db(app);
    if(db.isConversationBlocked(address)){cancelConversationNotification(app,address);return;}
+   boolean conversationLocked=ConversationLockStore.isLocked(app,address);
    NotificationManager manager=(NotificationManager)app.getSystemService(Context.NOTIFICATION_SERVICE);if(manager==null)return;
    ArrayList<Object[]> rows=db.notificationMessages(address,5);boolean syntheticFailure=failedReply!=null&&!failedReply.trim().isEmpty();if(syntheticFailure&&!rows.isEmpty()){Object[] last=rows.get(rows.size()-1);String lastBody=last[0]==null?"":(String)last[0];String lastStatus=last[3]==null?"":(String)last[3];if(failedReply.equals(lastBody)&&isFailed(lastStatus))syntheticFailure=false;}
    if(rows.isEmpty()&&!syntheticFailure){cancelConversationNotification(app,address);return;}
@@ -101,10 +102,12 @@ final class NotificationHelper {
     style.addMessage(shown,(Long)r[2],"out".equals(kind)?"أنت":name);latest=body;status=st;type=kind;
    }
    if(syntheticFailure){style.addMessage("تعذّر إرسال الرد: "+failedReply,System.currentTimeMillis(),"أنت");latest=failedReply;status="failed";type="out";}
-   b.setStyle(style);
+   if(!conversationLocked)b.setStyle(style);
    String content=latest;if(isFailed(status))content="تعذّر إرسال الرد: "+latest;else if("جارٍ الإرسال".equals(status)||"sending".equals(status))content="جارٍ إرسال الرد: "+latest;
+   if(conversationLocked)content="محادثة مقفلة";
    b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle(name).setContentText(content).setGroup(GROUP_KEY).setAutoCancel(true)
-    .setOnlyAlertOnce(!"in".equals(type)).setContentIntent(openPi).addAction(readAction).addAction(replyAction).setCategory(Notification.CATEGORY_MESSAGE);
+    .setOnlyAlertOnce(!"in".equals(type)).setContentIntent(openPi).setCategory(Notification.CATEGORY_MESSAGE);
+   if(conversationLocked)b.addAction(readAction);else b.addAction(readAction).addAction(replyAction);
    if(!rows.isEmpty())b.setWhen((Long)rows.get(rows.size()-1)[2]);manager.notify(id,b.build());
   }catch(SecurityException e){Log.w(TAG,"Notification permission denied",e);}catch(Exception e){Log.e(TAG,"Failed to build incoming-message notification",e);}
  }
@@ -134,8 +137,11 @@ final class NotificationHelper {
   try{NotificationManager m=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(m==null)return;Intent open=new Intent(c,ConversationActivity.class).putExtra(EXTRA_ADDRESS,address).setAction(c.getPackageName()+".MISSED_SCHEDULE."+id);
    PendingIntent pi=PendingIntent.getActivity(c,(int)(id%100000)+200000,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
    Notification.Builder b=new Notification.Builder(c,CHANNEL_ID);
-   b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("رسالة مجدولة لم تُرسل").setContentText("فات موعد إرسال الرسالة إلى "+address+"؛ افتح المحادثة لتقرر ما إذا كنت تريد إرسالها.")
-    .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pi).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS);m.notify(1000000+(int)(id%100000),b.build());
+   boolean conversationLocked=ConversationLockStore.isLocked(c,address);
+   b.setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("رسالة مجدولة لم تُرسل").setContentText(conversationLocked?"محادثة مقفلة":"فات موعد إرسال الرسالة إلى "+address+"؛ افتح المحادثة لتقرر ما إذا كنت تريد إرسالها.")
+    .setContentIntent(pi).setAutoCancel(true).setCategory(Notification.CATEGORY_STATUS);
+   if(!conversationLocked)b.setStyle(new Notification.BigTextStyle().bigText(body));
+   m.notify(1000000+(int)(id%100000),b.build());
   }catch(SecurityException e){Log.w(TAG,"Notification permission denied for missed schedule",e);}catch(Exception e){Log.e(TAG,"Unable to notify about missed scheduled message",e);}
  }
  static void clearApproximateAlarmNotice(Context c,long id){c.getApplicationContext().getSharedPreferences(APPROX_PREFS,Context.MODE_PRIVATE).edit().remove("message_"+id).apply();}
