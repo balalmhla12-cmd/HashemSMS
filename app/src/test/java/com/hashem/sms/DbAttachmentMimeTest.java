@@ -61,7 +61,7 @@ public class DbAttachmentMimeTest {
                 assertEquals("application/pdf", pdfRows.getString(
                         pdfRows.getColumnIndexOrThrow("content_type")));
             }
-            assertEquals(12, db.getWritableDatabase().getVersion());
+            assertEquals(13, db.getWritableDatabase().getVersion());
         } finally {
             gif.delete();
             pdf.delete();
