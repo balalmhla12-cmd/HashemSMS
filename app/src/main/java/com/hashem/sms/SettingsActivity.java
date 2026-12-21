@@ -74,6 +74,8 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void build() {
+        entries.clear();
+        sectionTitles.clear();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -128,7 +130,6 @@ public final class SettingsActivity extends AppCompatActivity {
 
         section(R.string.settings_general, "العامة لغة التطبيق المظهر الإشعارات النغمات");
         buildStatus();
-        buildAppearance();
         row(R.string.settings_notifications, R.string.settings_notifications_desc, R.drawable.ic_settings,
                 "الإشعارات التنبيهات النغمات", this::openNotificationSettings);
         row(R.string.settings_scheduling, R.string.settings_schedule_desc, R.drawable.ic_schedule,
@@ -220,6 +221,84 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void showColorSettings() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setPadding(dp(16), dp(10), dp(16), dp(10));
+        root.setBackgroundResource(R.drawable.bg_hashem_gradient);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        ImageButton back = new ImageButton(this);
+        back.setImageResource(R.drawable.ic_arrow_back_right);
+        back.setContentDescription(getString(R.string.settings_title));
+        back.setColorFilter(col(R.color.primary_variant));
+        back.setBackground(round(col(R.color.surface_variant), 0, dp(24)));
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        back.setOnClickListener(v -> build());
+        TextView heading = txt(getString(R.string.settings_colors), 22);
+        heading.setTypeface(bold());
+        heading.setPadding(dp(10), 0, 0, 0);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        panel.setPadding(0, dp(12), 0, dp(18));
+        scroll.addView(panel, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout previewCard = card();
+        previewCard.setOrientation(LinearLayout.VERTICAL);
+        TextView previewHeading = txt(getString(R.string.settings_preview_title), 16);
+        previewHeading.setTypeface(bold());
+        previewHeading.setPadding(dp(4), dp(6), dp(4), dp(6));
+        previewHeading.setOnClickListener(v -> {
+            View details = (View) previewHeading.getTag();
+            if (details != null) details.setVisibility(details.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        });
+        previewCard.addView(previewHeading);
+        LinearLayout previewDetails = new LinearLayout(this);
+        previewDetails.setOrientation(LinearLayout.VERTICAL);
+        previewDetails.setVisibility(View.GONE);
+        LinearLayout options = new LinearLayout(this);
+        options.setGravity(Gravity.CENTER);
+        options.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        themeOption(options, R.string.settings_system_default, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        themeOption(options, R.string.settings_light, AppCompatDelegate.MODE_NIGHT_NO);
+        themeOption(options, R.string.settings_dark, AppCompatDelegate.MODE_NIGHT_YES);
+        previewDetails.addView(options, margin(12));
+
+        LinearLayout messagePreview = new LinearLayout(this);
+        messagePreview.setOrientation(LinearLayout.VERTICAL);
+        messagePreview.setPadding(dp(12), dp(10), dp(12), dp(10));
+        messagePreview.setBackground(round(ColorSettings.conversationBackground(this), col(R.color.card_stroke), dp(16)));
+        TextView incoming = txt(getString(R.string.settings_preview_incoming), 14);
+        int incomingColor = ColorSettings.get(this, ColorSettings.INCOMING, R.color.bubble_in);
+        incoming.setTextColor(ColorSettings.readableTextColor(incomingColor));
+        incoming.setPadding(dp(12), dp(7), dp(12), dp(7));
+        incoming.setBackground(round(incomingColor, 0, dp(18)));
+        TextView outgoing = txt(getString(R.string.settings_preview_outgoing), 14);
+        int outgoingColor = ColorSettings.get(this, ColorSettings.OUTGOING, R.color.bubble_out);
+        outgoing.setTextColor(ColorSettings.readableTextColor(outgoingColor));
+        outgoing.setPadding(dp(12), dp(7), dp(12), dp(7));
+        outgoing.setBackground(round(outgoingColor, 0, dp(18)));
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(-2, -2);
+        inLp.gravity = Gravity.START;
+        inLp.bottomMargin = dp(8);
+        messagePreview.addView(incoming, inLp);
+        LinearLayout.LayoutParams outLp = new LinearLayout.LayoutParams(-2, -2);
+        outLp.gravity = Gravity.END;
+        messagePreview.addView(outgoing, outLp);
+        previewDetails.addView(messagePreview);
+        previewCard.addView(previewDetails);
+        previewHeading.setTag(previewDetails);
+        previewCard.setOnClickListener(v -> previewHeading.performClick());
+        panel.addView(previewCard, margin(10));
+
         String[] labels = {
                 getString(R.string.color_incoming),
                 getString(R.string.color_outgoing),
@@ -227,17 +306,81 @@ public final class SettingsActivity extends AppCompatActivity {
                 getString(R.string.color_sim_one),
                 getString(R.string.color_sim_two)
         };
+        String[] descriptions = {
+                "لون فقاعة الرسائل التي تستقبلها",
+                "لون فقاعة الرسائل التي ترسلها",
+                "اللون خلف الرسائل داخل المحادثة",
+                "لون تمييز الشريحة الأولى",
+                "لون تمييز الشريحة الثانية"
+        };
         String[] keys = {ColorSettings.INCOMING, ColorSettings.OUTGOING,
                 ColorSettings.CONVERSATION_BACKGROUND, ColorSettings.SIM_ONE, ColorSettings.SIM_TWO};
         int[] defaults = {R.color.bubble_in, R.color.bubble_out, R.color.conversation_background,
                 R.color.primary_variant, R.color.icon_orange};
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(R.string.settings_colors)
-                .setItems(labels, (dialog, which) -> {
-                    if (which >= 0 && which < keys.length) {
-                        ColorSettings.showPicker(this, keys[which], labels[which], defaults[which]);
-                    }
-                }).setNegativeButton(android.R.string.cancel, null).show();
+        for (int i = 0; i < labels.length; i++) {
+            final String key = keys[i];
+            final String label = labels[i];
+            final int defaultResource = defaults[i];
+            LinearLayout item = card();
+            item.setOrientation(LinearLayout.HORIZONTAL);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout copy = new LinearLayout(this);
+            copy.setOrientation(LinearLayout.VERTICAL);
+            TextView title = txt(label, 15);
+            title.setTypeface(bold());
+            TextView description = txt(descriptions[i], 11);
+            description.setTextColor(col(R.color.on_surface_variant));
+            copy.addView(title);
+            copy.addView(description);
+            item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+            View swatch = new View(this);
+            swatch.setTag("color_swatch_" + key);
+            updateColorSwatch(swatch, ColorSettings.get(this, key, defaultResource));
+            LinearLayout.LayoutParams swatchLp = new LinearLayout.LayoutParams(dp(26), dp(26));
+            swatchLp.setMargins(dp(8), 0, dp(8), 0);
+            item.addView(swatch, swatchLp);
+
+            android.widget.Button change = new android.widget.Button(this);
+            change.setText("تغيير");
+            change.setAllCaps(false);
+            change.setTextColor(col(R.color.primary_variant));
+            change.setBackground(round(col(R.color.primary_container), col(R.color.card_stroke), dp(18)));
+            change.setOnClickListener(v -> ColorSettings.showPicker(this, key, label, defaultResource,
+                    () -> refreshColorSwatches(panel)));
+            item.addView(change, new LinearLayout.LayoutParams(-2, dp(42)));
+            panel.addView(item, margin(8));
+        }
+        setContentView(root);
+    }
+
+    private void refreshColorSwatches(LinearLayout panel) {
+        for (int i = 0; i < panel.getChildCount(); i++) {
+            View child = panel.getChildAt(i);
+            if (!(child instanceof LinearLayout)) continue;
+            LinearLayout card = (LinearLayout) child;
+            for (int j = 0; j < card.getChildCount(); j++) {
+                View candidate = card.getChildAt(j);
+                Object tag = candidate.getTag();
+                if (tag instanceof String && ((String) tag).startsWith("color_swatch_")) {
+                    String key = ((String) tag).substring("color_swatch_".length());
+                    int resource = ColorSettings.INCOMING.equals(key) ? R.color.bubble_in
+                            : ColorSettings.OUTGOING.equals(key) ? R.color.bubble_out
+                            : ColorSettings.CONVERSATION_BACKGROUND.equals(key) ? R.color.conversation_background
+                            : ColorSettings.SIM_ONE.equals(key) ? R.color.primary_variant : R.color.icon_orange;
+                    updateColorSwatch(candidate, ColorSettings.get(this, key, resource));
+                }
+            }
+        }
+    }
+
+    private void updateColorSwatch(View swatch, int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.OVAL);
+        drawable.setColor(color);
+        drawable.setStroke(dp(1), col(R.color.card_stroke));
+        swatch.setBackground(drawable);
+        swatch.setContentDescription(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
     }
 
     private void themeOption(LinearLayout parent, int label, int mode) {
