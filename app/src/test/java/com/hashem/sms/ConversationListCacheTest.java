@@ -32,7 +32,7 @@ public class ConversationListCacheTest {
     private ArrayList<MainActivity.ThreadItem> rows(String address) {
         return new ArrayList<>(Collections.singletonList(
                 new MainActivity.ThreadItem(address, "preview", "sent", 1L,
-                        "contact", null, null, false, false)));
+                        "contact", null, null, false, false, false)));
     }
 
     private void seedEveryFilter() {
