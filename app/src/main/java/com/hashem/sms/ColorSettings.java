@@ -110,6 +110,11 @@ final class ColorSettings {
     }
 
     static void showPicker(Activity activity, String key, String label, int defaultResource, Runnable onSaved) {
+        showPicker(activity, key, label, defaultResource, null, onSaved);
+    }
+
+    static void showPicker(Activity activity, String key, String label, int defaultResource,
+                          java.util.function.IntConsumer onPreview, Runnable onDismiss) {
         final int defaultColor = ContextCompat.getColor(activity, defaultResource);
         final int[] selected = {get(activity, key, defaultResource)};
         LinearLayout panel = new LinearLayout(activity);
@@ -173,6 +178,7 @@ final class ColorSettings {
                 updateHex(hexInputRef[0], color);
                 shadePicker.setColor(color);
                 huePicker.setColor(color);
+                if (onPreview != null) onPreview.accept(color);
             });
         }
         panel.addView(presets);
@@ -196,6 +202,7 @@ final class ColorSettings {
             selected[0] = color;
             updatePreview(preview, label, color);
             updateHex(hexInput, color);
+            if (onPreview != null) onPreview.accept(color);
         };
         huePicker.setListener(hue -> { shadePicker.setHue(hue); sync[0].run(); });
         shadePicker.setListener(sync[0]);
@@ -215,6 +222,7 @@ final class ColorSettings {
                     updatePreview(preview, label, color);
                     shadePicker.setColor(color);
                     huePicker.setColor(color);
+                    if (onPreview != null) onPreview.accept(color);
                 }
             }
             @Override public void afterTextChanged(Editable s) {}
@@ -236,7 +244,9 @@ final class ColorSettings {
             huePicker.setColor(defaultColor);
             updatePreview(preview, label, defaultColor);
             updateHex(hexInput, defaultColor);
+            if (onPreview != null) onPreview.accept(defaultColor);
         });
+        if (onDismiss != null) dialog.setOnDismissListener(d -> onDismiss.run());
         dialog.show();
     }
 

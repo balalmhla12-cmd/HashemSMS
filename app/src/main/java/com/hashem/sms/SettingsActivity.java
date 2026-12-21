@@ -202,9 +202,11 @@ public final class SettingsActivity extends AppCompatActivity {
         preview.setPadding(dp(12), dp(10), dp(12), dp(10));
         preview.setBackground(round(col(R.color.surface_variant), col(R.color.card_stroke), dp(16)));
         TextView incoming = txt(getString(R.string.settings_preview_incoming), 14);
+        incoming.setTag("preview_incoming");
         incoming.setPadding(dp(12), dp(7), dp(12), dp(7));
         incoming.setBackground(round(col(R.color.bubble_in), 0, dp(18)));
         TextView outgoing = txt(getString(R.string.settings_preview_outgoing), 14);
+        outgoing.setTag("preview_outgoing");
         outgoing.setTextColor(col(R.color.on_bubble_out));
         outgoing.setPadding(dp(12), dp(7), dp(12), dp(7));
         outgoing.setBackground(round(col(R.color.bubble_out), 0, dp(18)));
@@ -275,6 +277,7 @@ public final class SettingsActivity extends AppCompatActivity {
         LinearLayout messagePreview = new LinearLayout(this);
         messagePreview.setOrientation(LinearLayout.VERTICAL);
         messagePreview.setPadding(dp(12), dp(10), dp(12), dp(10));
+        messagePreview.setTag("conversation_preview");
         messagePreview.setBackground(round(ColorSettings.conversationBackground(this), col(R.color.card_stroke), dp(16)));
         TextView incoming = txt(getString(R.string.settings_preview_incoming), 14);
         int incomingColor = ColorSettings.get(this, ColorSettings.INCOMING, R.color.bubble_in);
@@ -347,14 +350,22 @@ public final class SettingsActivity extends AppCompatActivity {
             change.setTextColor(col(R.color.primary_variant));
             change.setBackground(round(col(R.color.primary_container), col(R.color.card_stroke), dp(18)));
             change.setOnClickListener(v -> ColorSettings.showPicker(this, key, label, defaultResource,
-                    () -> refreshColorSwatches(panel)));
+                    color -> applyColorPreview(panel, key, color), () -> refreshColorPreviews(panel)));
             item.addView(change, new LinearLayout.LayoutParams(-2, dp(42)));
             panel.addView(item, margin(8));
         }
         setContentView(root);
     }
 
-    private void refreshColorSwatches(LinearLayout panel) {
+    private void refreshColorPreviews(LinearLayout panel) {
+        applyColorPreview(panel, ColorSettings.INCOMING, ColorSettings.get(this, ColorSettings.INCOMING, R.color.bubble_in));
+        applyColorPreview(panel, ColorSettings.OUTGOING, ColorSettings.get(this, ColorSettings.OUTGOING, R.color.bubble_out));
+        applyColorPreview(panel, ColorSettings.CONVERSATION_BACKGROUND, ColorSettings.conversationBackground(this));
+        applyColorPreview(panel, ColorSettings.SIM_ONE, ColorSettings.get(this, ColorSettings.SIM_ONE, R.color.primary_variant));
+        applyColorPreview(panel, ColorSettings.SIM_TWO, ColorSettings.get(this, ColorSettings.SIM_TWO, R.color.icon_orange));
+    }
+
+    private void applyColorPreview(LinearLayout panel, String key, int color) {
         for (int i = 0; i < panel.getChildCount(); i++) {
             View child = panel.getChildAt(i);
             if (!(child instanceof LinearLayout)) continue;
@@ -362,13 +373,17 @@ public final class SettingsActivity extends AppCompatActivity {
             for (int j = 0; j < card.getChildCount(); j++) {
                 View candidate = card.getChildAt(j);
                 Object tag = candidate.getTag();
-                if (tag instanceof String && ((String) tag).startsWith("color_swatch_")) {
-                    String key = ((String) tag).substring("color_swatch_".length());
-                    int resource = ColorSettings.INCOMING.equals(key) ? R.color.bubble_in
-                            : ColorSettings.OUTGOING.equals(key) ? R.color.bubble_out
-                            : ColorSettings.CONVERSATION_BACKGROUND.equals(key) ? R.color.conversation_background
-                            : ColorSettings.SIM_ONE.equals(key) ? R.color.primary_variant : R.color.icon_orange;
-                    updateColorSwatch(candidate, ColorSettings.get(this, key, resource));
+                if (("color_swatch_" + key).equals(tag)) updateColorSwatch(candidate, color);
+                if (ColorSettings.CONVERSATION_BACKGROUND.equals(key) && "conversation_preview".equals(tag)) {
+                    candidate.setBackground(round(color, col(R.color.card_stroke), dp(16)));
+                }
+                if (ColorSettings.INCOMING.equals(key) && "preview_incoming".equals(tag)) {
+                    candidate.setTextColor(ColorSettings.readableTextColor(color));
+                    candidate.setBackground(round(color, 0, dp(18)));
+                }
+                if (ColorSettings.OUTGOING.equals(key) && "preview_outgoing".equals(tag)) {
+                    candidate.setTextColor(ColorSettings.readableTextColor(color));
+                    candidate.setBackground(round(color, 0, dp(18)));
                 }
             }
         }
