@@ -17,7 +17,7 @@ final class SponsorStore {
 
     static final class Entry {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
-        boolean ownLineMatched, autoAccepted;
+        boolean ownLineMatched, autoAccepted, createdGrantForSend;
         int limit, used; long expiry, created, localMessageId;
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
     }
@@ -40,6 +40,7 @@ final class SponsorStore {
                 e.expiry = o.optLong("expiry"); e.created = o.optLong("created"); e.localMessageId = o.optLong("localMessageId");
                 e.ownLineMatched = o.optBoolean("ownLineMatched", false);
                 e.autoAccepted = o.optBoolean("autoAccepted", false);
+                e.createdGrantForSend = o.optBoolean("createdGrantForSend", false);
                 out.add(e);
             }
         } catch (JSONException ignored) { }
@@ -72,7 +73,8 @@ final class SponsorStore {
                             .put("limit", e.limit).put("used", e.used).put("expiry", e.expiry)
                             .put("created", e.created).put("localMessageId", e.localMessageId)
                             .put("ownLineMatched", e.ownLineMatched)
-                            .put("autoAccepted", e.autoAccepted);
+                            .put("autoAccepted", e.autoAccepted)
+                            .put("createdGrantForSend", e.createdGrantForSend);
                     a.put(o);
                 }
             } catch (JSONException ignored) { }
@@ -173,6 +175,7 @@ final class SponsorStore {
                     grant = new Entry();
                     grant.role = IN; grant.id = request.grantId; grant.peer = request.peer;
                     grant.secret = secret; grant.created = now;
+                    request.createdGrantForSend = true;
                 }
                 grant.state = ACTIVE;
                 grant.limit = "always".equals(mode) ? 0 : count;
@@ -197,11 +200,15 @@ final class SponsorStore {
             if (request == null || !"sending".equals(request.state)) return false;
             if (!success) {
                 Entry grant = findInList(list, IN, request.grantId, peer);
-                if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
+                if (request.createdGrantForSend) {
+                    if (grant != null && grant.secret.equals(request.secret))
+                        list.remove(grant);
+                } else if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
                     grant.used--;
                     putInList(list, grant);
                 }
             }
+            request.createdGrantForSend = false;
             request.state = success ? "sent" : "failed";
             putInList(list, request);
             save(list);
