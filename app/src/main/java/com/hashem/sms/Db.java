@@ -235,6 +235,18 @@ public class Db extends SQLiteOpenHelper{
  public long createGroup(String name){ContentValues v=new ContentValues();v.put("name",name.trim());return getWritableDatabase().insert("groups",null,v);}
  public void deleteGroup(long gid){SQLiteDatabase d=getWritableDatabase();d.delete("group_members","gid=?",new String[]{String.valueOf(gid)});d.delete("groups","id=?",new String[]{String.valueOf(gid)});}
  public boolean addGroupMember(long gid,String address,String name){if(address==null||address.trim().isEmpty())return false;ContentValues v=new ContentValues();v.put("gid",gid);v.put("address",address.trim());v.put("name",name==null?"":name.trim());return getWritableDatabase().insertWithOnConflict("group_members",null,v,SQLiteDatabase.CONFLICT_REPLACE)>0;}
+ public long saveGroupWithMembers(long gid,String name,ArrayList<String[]> members){
+  SQLiteDatabase database=getWritableDatabase();boolean started=false;
+  try{
+   database.beginTransaction();started=true;long target=gid;
+   if(target<=0){if(name==null||name.trim().isEmpty())return -1;ContentValues group=new ContentValues();group.put("name",name.trim());target=database.insert("groups",null,group);if(target<=0)return -1;}
+   else if(name!=null){if(name.trim().isEmpty())return -1;ContentValues group=new ContentValues();group.put("name",name.trim());if(database.update("groups",group,"id=?",new String[]{String.valueOf(target)})<=0)return -1;}
+   database.delete("group_members","gid=?",new String[]{String.valueOf(target)});
+   if(members!=null)for(String[] person:members){if(person==null||person.length<2||person[1]==null||person[1].trim().isEmpty())return -1;ContentValues member=new ContentValues();member.put("gid",target);member.put("address",person[1].trim());member.put("name",person[0]==null?"":person[0].trim());if(database.insertWithOnConflict("group_members",null,member,SQLiteDatabase.CONFLICT_REPLACE)<=0)return -1;}
+   database.setTransactionSuccessful();return target;
+  }catch(RuntimeException error){android.util.Log.e("HashemSMS","Unable to save bulk group and members",error);return -1;}
+  finally{if(started)database.endTransaction();}
+ }
  public Cursor listGroups(){return getReadableDatabase().query("groups",new String[]{"id","name"},null,null,null,null,"name COLLATE NOCASE ASC");}
  public Cursor groupMembers(long gid){return getReadableDatabase().query("group_members",new String[]{"address","name"},"gid=?",new String[]{String.valueOf(gid)},null,null,"name COLLATE NOCASE ASC");}
  public Cursor thread(String address){return getReadableDatabase().query("messages",null,"address=? AND trash=0 AND type!='trash'",new String[]{address},null,null,"ts ASC");}
