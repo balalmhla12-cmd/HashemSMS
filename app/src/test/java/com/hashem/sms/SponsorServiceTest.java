@@ -168,22 +168,15 @@ public class SponsorServiceTest {
         request.peer = "+967771234570";
         request.grantId = "GRANTNEW1";
         request.secret = "NEWSECRET";
-        request.state = "sending";
-        request.createdGrantForSend = true;
+        request.state = SponsorStore.PENDING;
+        request.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
         store.put(request);
 
-        SponsorStore.Entry grant = new SponsorStore.Entry();
-        grant.role = SponsorStore.IN;
-        grant.id = request.grantId;
-        grant.peer = request.peer;
-        grant.secret = request.secret;
-        grant.state = SponsorStore.ACTIVE;
-        grant.limit = 8;
-        grant.used = 1;
-        grant.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
-        store.put(grant);
+        assertTrue(store.beginMessageSend(request.id, request.peer, request.secret,
+                "count", 8, System.currentTimeMillis()));
+        assertNotNull(store.find(SponsorStore.IN, request.grantId, request.peer));
 
         SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
-        assertNull(store.find(SponsorStore.IN, grant.id, grant.peer));
+        assertNull(store.find(SponsorStore.IN, request.grantId, request.peer));
     }
 }
