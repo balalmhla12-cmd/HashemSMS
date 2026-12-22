@@ -160,4 +160,30 @@ public class SponsorServiceTest {
         assertEquals("failed", store.find(SponsorStore.MESSAGE_IN, request.id, request.peer).state);
         assertEquals(0, store.find(SponsorStore.IN, grant.id, grant.peer).used);
     }
+
+    @Test public void failedApprovalDoesNotLeaveNewGrantActive() {
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.MESSAGE_IN;
+        request.id = "REQNEWGR1";
+        request.peer = "+967771234570";
+        request.grantId = "GRANTNEW1";
+        request.secret = "NEWSECRET";
+        request.state = "sending";
+        request.createdGrantForSend = true;
+        store.put(request);
+
+        SponsorStore.Entry grant = new SponsorStore.Entry();
+        grant.role = SponsorStore.IN;
+        grant.id = request.grantId;
+        grant.peer = request.peer;
+        grant.secret = request.secret;
+        grant.state = SponsorStore.ACTIVE;
+        grant.limit = 8;
+        grant.used = 1;
+        grant.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
+        store.put(grant);
+
+        SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
+        assertNull(store.find(SponsorStore.IN, grant.id, grant.peer));
+    }
 }
