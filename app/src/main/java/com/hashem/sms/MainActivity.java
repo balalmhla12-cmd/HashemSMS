@@ -947,7 +947,7 @@ void pickContactsForCompose(EditText destination){
    if(which==0){
     android.database.Cursor m=db.groupMembers(gid);StringBuilder numbers=new StringBuilder();
     while(m.moveToNext()){if(numbers.length()>0)numbers.append('\n');numbers.append(m.getString(m.getColumnIndexOrThrow("address")));String person=m.getString(m.getColumnIndexOrThrow("name"));if(person!=null&&!person.trim().isEmpty())numbers.append(", ").append(person);}
-    m.close();bulkDraftNumbers=numbers.toString();bulkDraftGroup=name;pendingBulkNumbers=bulkDraftNumbers;bulkReviewExpanded=false;selectedBottomTab="conversations";beginBulkRecipientSelection();
+    m.close();bulkDraftNumbers=numbers.toString();bulkDraftGroup=name;pendingBulkNumbers=bulkDraftNumbers;selectedBottomTab="conversations";beginBulkRecipientSelection();
    }else if(which==1)addGroupMembersDialog(gid);
    else new AlertDialog.Builder(this).setTitle("حذف المجموعة").setMessage("سيتم حذف المجموعة وأعضائها المحفوظين، ولن تُحذف الرسائل السابقة.").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d2,w2)->{db.deleteGroup(gid);render();}).show();
   }).show();
