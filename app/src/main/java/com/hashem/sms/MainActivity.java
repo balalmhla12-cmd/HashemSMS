@@ -756,7 +756,7 @@ void pickContactsForCompose(EditText destination){
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(content);
   new AlertDialog.Builder(this).setTitle("تفاصيل الحملة: "+campaignName).setView(scroll).setPositiveButton("إغلاق",null).show();
  }
-  boolean bulkContainsNumber(String current,String number){String target=number.replaceAll("[\\s()\\-]","");for(String line:current.split("\\r?\\n")){String first=line.trim().split(",",2)[0].replaceAll("[\\s()\\-]","");if(first.equals(target))return true;}return false;}
+return false;}
 
  android.text.TextWatcher draftWatcher(int which){return new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){String v=s.toString();if(which==0)bulkDraftName=v;else if(which==1)bulkDraftNumbers=v;else bulkDraftBody=v;saveBulkDraft();}public void afterTextChanged(android.text.Editable e){}};}
  static final int[] PICK_AVATAR_BG={0xFFCFE0FF,0xFFE3D5FB,0xFFD3F0E4,0xFFFBDDB8,0xFFD0D8EC,0xFFFAD3E2};
