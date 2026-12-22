@@ -1,8 +1,6 @@
 name: HashemSMS UI Preview
 
 on:
-  push:
-    branches: [phase1-ui]
   workflow_dispatch:
 
 permissions:
