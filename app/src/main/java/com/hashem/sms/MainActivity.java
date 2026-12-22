@@ -3,7 +3,7 @@ import android.app.*;import android.app.role.RoleManager;import android.telephon
 
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  BroadcastReceiver smsUpdatedReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){if(list!=null&&!isFinishing()&&!isDestroyed())onSmsUpdated();}}; boolean smsUpdatedReceiverRegistered=false; boolean basePermissionRequestPending=false;
- LinearLayout root,list,bulkCampaignHistory,headerBand,bulkPickBar; BulkSmsFlow bulkSmsFlow; String pendingBulkNumbers=""; String bulkDraftName="",bulkDraftNumbers="",bulkDraftBody="",bulkDraftGroup="",bulkPickQuery="",bulkGroupQuery=""; boolean bulkReviewExpanded=false,bulkTrackExpanded=false; long bulkTrackCampaignId=0L; ArrayList<String[]> bulkPickAll; final LinkedHashMap<String,String[]> bulkPickSelected=new LinkedHashMap<>(); boolean bulkPickSelectionMode=false,bulkPickDragActive=false,bulkPickDragValue=false; String bulkPickLastDragKey=""; ScrollView bulkPickScroll; LinearLayout bulkPickRows; EditText search,bulkCampaignName,bulkNumbers,bulkBody; Db db; SubscriptionChoiceCallback pendingSubscriptionAction; boolean pendingForceSimPicker=false; int purple; TextView title; int unreadMessageCount=0,failedMessageCount=0; long filterCountGeneration=0; String filter="all",selectedBottomTab="conversations"; int bulkUiStep=0; volatile boolean systemSynced=false; boolean syncStarted=false;
+ LinearLayout root,list,bulkCampaignHistory,headerBand,bulkPickBar; BulkSmsFlow bulkSmsFlow; String pendingBulkNumbers=""; String bulkDraftName="",bulkDraftNumbers="",bulkDraftBody="",bulkDraftGroup="",bulkGroupQuery=""; boolean bulkTrackExpanded=false; long bulkTrackCampaignId=0L;  EditText search,bulkCampaignName,bulkNumbers,bulkBody; Db db; SubscriptionChoiceCallback pendingSubscriptionAction; boolean pendingForceSimPicker=false; int purple; TextView title; int unreadMessageCount=0,failedMessageCount=0; long filterCountGeneration=0; String filter="all",selectedBottomTab="conversations"; int bulkUiStep=0; volatile boolean systemSynced=false; boolean syncStarted=false;
  static final java.util.concurrent.ExecutorService DATA_EXECUTOR=java.util.concurrent.Executors.newSingleThreadExecutor();
  static final java.util.concurrent.ExecutorService IMAGE_EXECUTOR=java.util.concurrent.Executors.newFixedThreadPool(2);
  final HashMap<String,ContactData> contactCache=new HashMap<>(); final android.util.LruCache<String,android.graphics.Bitmap> contactBitmapCache=new android.util.LruCache<String,android.graphics.Bitmap>(50){@Override protected int sizeOf(String key,android.graphics.Bitmap value){return 1;}}; final HashSet<String> contactPhotoPending=new HashSet<>(); final HashSet<String> contactLookupPending=new HashSet<>(); long contactCacheGeneration=0; boolean contactsObserverRegistered=false; final android.os.Handler contactsObserverHandler=new android.os.Handler(android.os.Looper.getMainLooper()); final Runnable contactsObserverDebounceRunnable=()->invalidateContactCaches(); final android.database.ContentObserver contactsObserver=new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())){@Override public void onChange(boolean selfChange){contactsObserverHandler.removeCallbacks(contactsObserverDebounceRunnable);contactsObserverHandler.postDelayed(contactsObserverDebounceRunnable,600);}};
@@ -11,7 +11,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  FrameLayout contentHost; ScrollView otherScroll; LinearLayout bottomNavigation,conversationSelectionBar; TextView conversationSelectionCount; ImageButton conversationSelectionClose,conversationSelectAll; final LinkedHashSet<String> selectedConversationAddresses=new LinkedHashSet<>(); final ArrayList<String> pendingSelectionUnlockAddresses=new ArrayList<>(); static final int REQUEST_SELECTION_UNLOCK=8043; boolean conversationSelectionMode=false; String conversationSelectionFilter=""; androidx.recyclerview.widget.RecyclerView threadsRecycler,contactsRecycler; TextView emptyThreadsView; ThreadAdapter threadAdapter; ContactsAdapter contactsAdapter; LinearLayout contactsScreen,contactsState; TextView contactsStateText; Button contactsPermissionButton; HorizontalScrollView filtersScroll; ImageButton tabOrderLockButton,tabOrderResetButton; TextView tabOrderResetLabel; boolean tabOrderLocked=true,tabLockButtonTemporarilyVisible=false; final Handler tabLockVisibilityHandler=new Handler(Looper.getMainLooper()); final Runnable hideTabLockRunnable=()->{tabLockButtonTemporarilyVisible=false;if(tabOrderLockButton!=null)tabOrderLockButton.setVisibility(View.GONE);if(tabOrderResetButton!=null)tabOrderResetButton.setVisibility(View.GONE);if(tabOrderResetLabel!=null)tabOrderResetLabel.setVisibility(View.GONE);}; Button composeButton; boolean contactsLoaded=false,contactsLoadInProgress=false,composePermissionPending=false; volatile long contactsGeneration=0; final Handler contactsHandler=new Handler(Looper.getMainLooper()); final Runnable contactsSearchRunnable=()->filterContacts(search==null?"":search.getText().toString()); ArrayList<ContactsLogic.ContactRecord> allContacts=new ArrayList<>();
  final android.os.Handler threadHandler=new android.os.Handler(android.os.Looper.getMainLooper()); Runnable threadRefreshRunnable=()->loadThreadRows(); Runnable searchFilterRunnable=()->applyThreadSearch();
  java.util.concurrent.Future<?> pendingThreadsLoad,pendingFilterTask; volatile long threadGeneration=0,filterGeneration=0; ArrayList<ThreadItem> allThreadItems=new ArrayList<>();
- public void onCreate(Bundle b){super.onCreate(b);restoreBulkDraft();if(b!=null){filter=b.getString("main_filter","all");if("starred".equals(filter)||"rules".equals(filter))filter="all";selectedBottomTab=b.getString("main_bottom_tab","contacts".equals(filter)?"contacts":"more".equals(filter)?"more":"conversations");bulkDraftName=b.getString("bulk_draft_name",bulkDraftName);bulkDraftNumbers=b.getString("bulk_draft_numbers",bulkDraftNumbers);bulkDraftBody=b.getString("bulk_draft_body",bulkDraftBody);}UiResources.configureSystemBars(this);purple=UiResources.color(MainActivity.this,R.color.unread_accent);db=new Db(this);getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(bulkSmsFlow!=null&&bulkSmsFlow.step==2){if(bulkSmsFlow.groupNameField!=null)bulkSmsFlow.groupName=bulkSmsFlow.groupNameField.getText().toString().trim();if(bulkSmsFlow.campaignNameField!=null)bulkSmsFlow.campaignName=bulkSmsFlow.campaignNameField.getText().toString().trim();bulkSmsFlow.step=1;bulkSmsFlow.render();return;}if(bulkUiStep==3&&bulkSmsFlow!=null){returnToBulkReview();return;}if(bulkSmsFlow!=null&&bulkSmsFlow.step==1){bulkSmsFlow.step=0;bulkSmsFlow.render();bulkUiStep=0;render();return;}if(conversationSelectionMode){clearConversationSelection();return;}if(!"all".equals(filter)||!"conversations".equals(selectedBottomTab)){filter="all";selectedBottomTab="conversations";render();return;}finish();}});build();if(b!=null){search.setText(b.getString("main_search",""));search.setVisibility(View.VISIBLE);}requestPermissionsIfNeeded();}
+ public void onCreate(Bundle b){super.onCreate(b);restoreBulkDraft();if(b!=null){filter=b.getString("main_filter","all");if("starred".equals(filter)||"rules".equals(filter))filter="all";if("bulk-pick".equals(filter)||"bulk-review".equals(filter))filter="bulk-compose";selectedBottomTab=b.getString("main_bottom_tab","contacts".equals(filter)?"contacts":"more".equals(filter)?"more":"conversations");bulkDraftName=b.getString("bulk_draft_name",bulkDraftName);bulkDraftNumbers=b.getString("bulk_draft_numbers",bulkDraftNumbers);bulkDraftBody=b.getString("bulk_draft_body",bulkDraftBody);}UiResources.configureSystemBars(this);purple=UiResources.color(MainActivity.this,R.color.unread_accent);db=new Db(this);getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(bulkSmsFlow!=null&&bulkSmsFlow.step==2){if(bulkSmsFlow.groupNameField!=null)bulkSmsFlow.groupName=bulkSmsFlow.groupNameField.getText().toString().trim();if(bulkSmsFlow.campaignNameField!=null)bulkSmsFlow.campaignName=bulkSmsFlow.campaignNameField.getText().toString().trim();bulkSmsFlow.step=1;bulkSmsFlow.render();return;}if(bulkUiStep==3&&bulkSmsFlow!=null){returnToBulkReview();return;}if(bulkSmsFlow!=null&&bulkSmsFlow.step==1){bulkSmsFlow.step=0;bulkSmsFlow.render();bulkUiStep=0;render();return;}if(conversationSelectionMode){clearConversationSelection();return;}if(!"all".equals(filter)||!"conversations".equals(selectedBottomTab)){filter="all";selectedBottomTab="conversations";render();return;}finish();}});build();if(b!=null){search.setText(b.getString("main_search",""));search.setVisibility(View.VISIBLE);}requestPermissionsIfNeeded();}
  TextView tv(String s,int sp){TextView t=new TextView(this);try{t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this,R.font.almarai_regular));}catch(Exception ignored){}t.setText(s);t.setTextSize(sp);t.setTextColor(UiResources.color(MainActivity.this,R.color.on_surface));int p=UiResources.dp(this,12);t.setPadding(UiResources.dp(this,18),p,UiResources.dp(this,18),p);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
  GradientDrawable rounded(int color,int strokeColor,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);if(strokeColor!=0)d.setStroke(1,strokeColor);return d;}
  void styleScreenCard(LinearLayout card){int pad=UiResources.dp(this,12);card.setPadding(pad,pad,pad,pad);card.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.card_stroke),UiResources.dp(this,18)));}
@@ -167,7 +167,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
   boolean isThreadListFilter(String value){return "all".equals(value)||"unread".equals(value)||"failed".equals(value)||"archived".equals(value)||"blocked".equals(value)||"unknown".equals(value);}
   void onSmsUpdated(){ConversationListCache.invalidateAll();refreshFilterCounts();if(bulkSmsFlow!=null&&bulkSmsFlow.step>0)return;if(isThreadListFilter(filter)){threadHandler.removeCallbacks(threadRefreshRunnable);threadHandler.postDelayed(threadRefreshRunnable,250);}else if("bulk-history".equals(filter))renderBulkCampaignHistory();else render();}
   void onSearchChanged(){if("contacts".equals(filter)){contactsHandler.removeCallbacks(contactsSearchRunnable);contactsHandler.postDelayed(contactsSearchRunnable,200);}else if(isThreadListFilter(filter)){threadHandler.removeCallbacks(searchFilterRunnable);threadHandler.postDelayed(searchFilterRunnable,200);}else render();}
-  void render(){if(bulkSmsFlow!=null&&bulkSmsFlow.step>0)return;if(list==null)return;if(conversationSelectionMode&&(!isThreadListFilter(filter)||!conversationSelectionFilter.equals(filter)))clearConversationSelection();updateConversationSelectionBar();updateBottomNavigation();updateFilterTabs();refreshFilterCounts();boolean picking="bulk-pick".equals(filter)||"bulk-review".equals(filter)||"bulk-track".equals(filter)||"groups".equals(filter);if(!picking&&bulkPickBar!=null){if(contentHost!=null)contentHost.removeView(bulkPickBar);bulkPickBar=null;}if(headerBand!=null)headerBand.setVisibility(picking?View.GONE:View.VISIBLE);if(bottomNavigation!=null)bottomNavigation.setVisibility(picking?View.GONE:View.VISIBLE);boolean special="contacts".equals(filter)||"more".equals(filter)||picking;boolean hideComposeButton=special||"bulk-compose".equals(filter)||"bulk-history".equals(filter)||"bulk-templates".equals(filter);if(filtersScroll!=null)filtersScroll.setVisibility(special?View.GONE:View.VISIBLE);if(tabOrderLockButton!=null)tabOrderLockButton.setVisibility(special||!tabLockButtonTemporarilyVisible?View.GONE:View.VISIBLE);updateTabOrderResetVisibility();if(composeButton!=null)composeButton.setVisibility(hideComposeButton?View.GONE:View.VISIBLE);if("contacts".equals(filter)){showContactsScreen();return;}if("more".equals(filter)){contactsScreen.setVisibility(View.GONE);showMoreScreen();return;}contactsScreen.setVisibility(View.GONE);if(isThreadListFilter(filter)){otherScroll.setVisibility(View.GONE);threadsRecycler.setVisibility(View.VISIBLE);emptyThreadsView.setVisibility(View.GONE);loadThreadRows();return;}threadHandler.removeCallbacks(threadRefreshRunnable);threadHandler.removeCallbacks(searchFilterRunnable);threadsRecycler.setVisibility(View.GONE);emptyThreadsView.setVisibility(View.GONE);otherScroll.setVisibility(View.VISIBLE);list.removeAllViews();if("trash".equals(filter)){trashScreen();styleSecondaryScreen();return;}if("bulk".equals(filter)){bulkScreen();styleSecondaryScreen();return;}if("bulk-compose".equals(filter)){bulkComposeScreen();styleSecondaryScreen();return;}if("bulk-pick".equals(filter)){renderBulkPicker();return;}if("bulk-review".equals(filter)){renderBulkReview();return;}if("bulk-track".equals(filter)){renderBulkTrack();return;}if("bulk-history".equals(filter)){renderBulkCampaignHistory();styleSecondaryScreen();return;}if("bulk-templates".equals(filter)){bulkTemplatesScreen();styleSecondaryScreen();return;}if("groups".equals(filter)){groupsScreen();return;}if("scheduled".equals(filter)){scheduledScreen();styleSecondaryScreen();return;}if("failed".equals(filter)){failedScreen();styleSecondaryScreen();return;}}
+  void render(){if(bulkSmsFlow!=null&&bulkSmsFlow.step>0)return;if(list==null)return;if(conversationSelectionMode&&(!isThreadListFilter(filter)||!conversationSelectionFilter.equals(filter)))clearConversationSelection();updateConversationSelectionBar();updateBottomNavigation();updateFilterTabs();refreshFilterCounts();boolean picking="bulk-track".equals(filter)||"groups".equals(filter);if(!picking&&bulkPickBar!=null){if(contentHost!=null)contentHost.removeView(bulkPickBar);bulkPickBar=null;}if(headerBand!=null)headerBand.setVisibility(picking?View.GONE:View.VISIBLE);if(bottomNavigation!=null)bottomNavigation.setVisibility(picking?View.GONE:View.VISIBLE);boolean special="contacts".equals(filter)||"more".equals(filter)||picking;boolean hideComposeButton=special||"bulk-compose".equals(filter)||"bulk-history".equals(filter)||"bulk-templates".equals(filter);if(filtersScroll!=null)filtersScroll.setVisibility(special?View.GONE:View.VISIBLE);if(tabOrderLockButton!=null)tabOrderLockButton.setVisibility(special||!tabLockButtonTemporarilyVisible?View.GONE:View.VISIBLE);updateTabOrderResetVisibility();if(composeButton!=null)composeButton.setVisibility(hideComposeButton?View.GONE:View.VISIBLE);if("contacts".equals(filter)){showContactsScreen();return;}if("more".equals(filter)){contactsScreen.setVisibility(View.GONE);showMoreScreen();return;}contactsScreen.setVisibility(View.GONE);if(isThreadListFilter(filter)){otherScroll.setVisibility(View.GONE);threadsRecycler.setVisibility(View.VISIBLE);emptyThreadsView.setVisibility(View.GONE);loadThreadRows();return;}threadHandler.removeCallbacks(threadRefreshRunnable);threadHandler.removeCallbacks(searchFilterRunnable);threadsRecycler.setVisibility(View.GONE);emptyThreadsView.setVisibility(View.GONE);otherScroll.setVisibility(View.VISIBLE);list.removeAllViews();if("trash".equals(filter)){trashScreen();styleSecondaryScreen();return;}if("bulk".equals(filter)){bulkScreen();styleSecondaryScreen();return;}if("bulk-compose".equals(filter)){bulkComposeScreen();styleSecondaryScreen();return;}if("bulk-track".equals(filter)){renderBulkTrack();return;}if("bulk-history".equals(filter)){renderBulkCampaignHistory();styleSecondaryScreen();return;}if("bulk-templates".equals(filter)){bulkTemplatesScreen();styleSecondaryScreen();return;}if("groups".equals(filter)){groupsScreen();return;}if("scheduled".equals(filter)){scheduledScreen();styleSecondaryScreen();return;}if("failed".equals(filter)){failedScreen();styleSecondaryScreen();return;}}
 
  ImageButton selectionActionButton(int icon,String description,android.view.View.OnClickListener listener){ImageButton b=new ImageButton(this);b.setImageResource(icon);b.setContentDescription(description);b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setColorFilter(UiResources.color(this,R.color.on_surface));b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);b.setPadding(UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3));b.setOnClickListener(listener);return b;}
  ArrayList<String> selectedConversationSnapshot(){return new ArrayList<>(selectedConversationAddresses);}
@@ -756,50 +756,6 @@ void pickContactsForCompose(EditText destination){
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(content);
   new AlertDialog.Builder(this).setTitle("تفاصيل الحملة: "+campaignName).setView(scroll).setPositiveButton("إغلاق",null).show();
  }
- ArrayList<String[]> loadBulkPickerContacts(){
-   ArrayList<String[]> all=new ArrayList<>();
-   if(checkSelfPermission("android.permission.READ_CONTACTS")!=PackageManager.PERMISSION_GRANTED){
-    android.database.Cursor known=null;
-    try{known=db.listThreads("all");while(known.moveToNext()){String number=known.getString(known.getColumnIndexOrThrow("address"));if(number!=null&&!number.trim().isEmpty())all.add(new String[]{"",number.trim()});}}
-    catch(Exception e){android.util.Log.w("HashemSMS","Unable to load known conversation numbers for bulk picker",e);}
-    finally{if(known!=null)try{known.close();}catch(Exception ignored){}}
-    if(all.isEmpty()){Toast.makeText(this,"إذن جهات الاتصال غير ممنوح ولا توجد أرقام محادثات محفوظة. يمكنك إدخال الأرقام يدويًا.",Toast.LENGTH_LONG).show();return null;}
-    Toast.makeText(this,"إذن جهات الاتصال غير ممنوح؛ يعرض المنتقي أرقام المحادثات المحفوظة فقط.",Toast.LENGTH_LONG).show();
-   }else{
-    android.database.Cursor c=null;
-    try{c=getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER},null,null,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){String name=c.getString(0),number=c.getString(1);if(number==null)continue;number=number.trim();if(number.isEmpty())continue;all.add(new String[]{name==null?"":name,number});}}
-    catch(Exception e){android.util.Log.e("HashemSMS","Unable to read contacts for bulk picker",e);Toast.makeText(this,"تعذّر قراءة جهات الاتصال. تحقق من الإذن.",Toast.LENGTH_LONG).show();return null;}
-    finally{if(c!=null)try{c.close();}catch(Exception ignored){}}
-   }
-   if(all.isEmpty()){Toast.makeText(this,"لا توجد أرقام في جهات الاتصال.",Toast.LENGTH_LONG).show();return null;}
-   return all;
-  }
- void pickContactsForBulk(){
-   ArrayList<String[]> all=loadBulkPickerContacts();if(all==null)return;
-   LinkedHashMap<String,String[]> selected=new LinkedHashMap<>();
-   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(4,4,4,4);
-   EditText query=new EditText(this);query.setSingleLine(true);query.setHint("ابحث باسم أو جزء من الرقم");panel.addView(query,new LinearLayout.LayoutParams(-1,-2));
-   TextView count=tv("المحدد: 0",14);panel.addView(count);
-   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
-   Button selectAll=button("تحديد كل النتائج");Button clear=button("إلغاء التحديد");
-   actions.addView(selectAll,new LinearLayout.LayoutParams(0,-2,1));actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1));panel.addView(actions);
-   LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(rows);int pickerHeight=(int)(getResources().getDisplayMetrics().density*360);panel.addView(scroll,new LinearLayout.LayoutParams(-1,pickerHeight));
-   final String[] currentQuery={""};
-   Runnable refresh=()->{
-    rows.removeAllViews();currentQuery[0]=query.getText().toString().trim().toLowerCase(Locale.ROOT);int shown=0;
-    for(String[] person:all){String name=person[0],number=person[1];if(!currentQuery[0].isEmpty()&&!name.toLowerCase(Locale.ROOT).contains(currentQuery[0])&&!number.toLowerCase(Locale.ROOT).contains(currentQuery[0]))continue;
-     String key=number.replaceAll("[\\s()\\-]","");CheckBox cb=new CheckBox(this);cb.setText((name.isEmpty()?number:name+"  ·  "+number));cb.setTextSize(14);cb.setPadding(8,5,8,5);cb.setChecked(selected.containsKey(key));cb.setOnCheckedChangeListener((v,checked)->{if(checked)selected.put(key,new String[]{name,key});else selected.remove(key);count.setText(getString(R.string.compose_selected_count,selected.size()));});rows.addView(cb);View line=new View(this);line.setBackgroundColor(UiResources.color(MainActivity.this,R.color.divider));rows.addView(line,new LinearLayout.LayoutParams(-1,1));shown++;
-    }
-    if(shown==0)rows.addView(tv("لا توجد نتائج مطابقة",15));count.setText(getString(R.string.compose_contacts_count,selected.size(),shown));
-   };
-   query.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){refresh.run();}public void afterTextChanged(android.text.Editable e){}});
-   selectAll.setOnClickListener(v->{String q=currentQuery[0];for(String[] person:all){String name=person[0],number=person[1];if(!q.isEmpty()&&!name.toLowerCase(Locale.ROOT).contains(q)&&!number.toLowerCase(Locale.ROOT).contains(q))continue;String key=number.replaceAll("[\\s()\\-]","");selected.put(key,new String[]{name,key});}refresh.run();});
-   clear.setOnClickListener(v->{selected.clear();refresh.run();});
-   refresh.run();
-   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("اختيار المستلمين").setView(panel).setNegativeButton("إلغاء",null).setPositiveButton("إضافة المحددين",null).create();
-   dialog.setOnShowListener(v->{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn->{if(selected.isEmpty()){Toast.makeText(this,"حدد مستلمًا واحدًا على الأقل",Toast.LENGTH_SHORT).show();return;}StringBuilder text=new StringBuilder(bulkNumbers==null?"":bulkNumbers.getText().toString().trim());for(String[] person:selected.values()){String number=person[1];if(bulkContainsNumber(text.toString(),number))continue;if(text.length()>0)text.append('\n');text.append(number);if(!person[0].trim().isEmpty())text.append(", ").append(person[0].trim());}if(bulkNumbers!=null)bulkNumbers.setText(text.toString());Toast.makeText(this,"أُضيف "+selected.size()+" جهة محددة إلى القائمة؛ راجع التكرار قبل الإرسال.",Toast.LENGTH_LONG).show();dialog.dismiss();});});
-   dialog.show();
-  }
   boolean bulkContainsNumber(String current,String number){String target=number.replaceAll("[\\s()\\-]","");for(String line:current.split("\\r?\\n")){String first=line.trim().split(",",2)[0].replaceAll("[\\s()\\-]","");if(first.equals(target))return true;}return false;}
 
  android.text.TextWatcher draftWatcher(int which){return new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){String v=s.toString();if(which==0)bulkDraftName=v;else if(which==1)bulkDraftNumbers=v;else bulkDraftBody=v;saveBulkDraft();}public void afterTextChanged(android.text.Editable e){}};}
@@ -811,150 +767,9 @@ void pickContactsForCompose(EditText destination){
   ImageView ic=new ImageView(this);ic.setImageResource(R.drawable.ic_nav_contacts);ic.setColorFilter(PICK_AVATAR_FG[index%PICK_AVATAR_FG.length]);box.addView(ic,new LinearLayout.LayoutParams(UiResources.dp(this,sizeDp*5/9),UiResources.dp(this,sizeDp*5/9)));
   box.setLayoutParams(new LinearLayout.LayoutParams(UiResources.dp(this,sizeDp),UiResources.dp(this,sizeDp)));return box;
  }
- void renderBulkPicker(){
-  bulkPickScroll=otherScroll;bulkPickDragActive=false;bulkPickSelectionMode=!bulkPickQuery.trim().isEmpty();
-  list.setPadding(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,8));
-  if(bulkPickAll==null){bulkPickAll=loadBulkPickerContacts();if(bulkPickAll==null){bulkPickAll=null;filter="bulk-compose";render();return;}}
-  final int primary=UiResources.color(this,R.color.primary),cardBg=UiResources.color(this,R.color.card_surface),stroke=UiResources.color(this,R.color.card_stroke),dim=UiResources.color(this,R.color.on_surface_variant);
-  addBulkScreenHeader("اختيار المستلمين","bulk-compose");
-  // search
-  LinearLayout searchRow=new LinearLayout(this);searchRow.setOrientation(LinearLayout.HORIZONTAL);searchRow.setGravity(Gravity.CENTER_VERTICAL);searchRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);searchRow.setPadding(UiResources.dp(this,14),0,UiResources.dp(this,14),0);searchRow.setBackground(rounded(cardBg,stroke,UiResources.dp(this,26)));
-  ImageView sIcon=new ImageView(this);sIcon.setImageResource(R.drawable.ic_search);sIcon.setColorFilter(dim);searchRow.addView(sIcon,new LinearLayout.LayoutParams(UiResources.dp(this,22),UiResources.dp(this,22)));
-  EditText q=new EditText(this);q.setHint("ابحث بالاسم أو رقم الهاتف...");q.setSingleLine(true);q.setBackground(null);q.setTextSize(14);q.setTextColor(UiResources.color(this,R.color.on_surface));q.setHintTextColor(dim);q.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);q.setText(bulkPickQuery);searchRow.addView(q,new LinearLayout.LayoutParams(0,UiResources.dp(this,48),1));
-  LinearLayout.LayoutParams sLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,50));sLp.setMargins(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,8));list.addView(searchRow,sLp);
-  // selected strip card
-  LinearLayout stripCard=new LinearLayout(this);stripCard.setOrientation(LinearLayout.VERTICAL);stripCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);stripCard.setPadding(UiResources.dp(this,14),UiResources.dp(this,12),UiResources.dp(this,14),UiResources.dp(this,10));stripCard.setBackground(rounded(cardBg,stroke,UiResources.dp(this,20)));
-  LinearLayout stripHead=new LinearLayout(this);stripHead.setOrientation(LinearLayout.HORIZONTAL);stripHead.setGravity(Gravity.CENTER_VERTICAL);
-  TextView stripTitle=tvp("جهات الاتصال المحددة",16);boldFont(stripTitle);stripTitle.setGravity(Gravity.START);stripHead.addView(stripTitle,new LinearLayout.LayoutParams(0,-2,1));
-  TextView badge=tvp("",13);badge.setTextColor(0xFFFFFFFF);badge.setGravity(Gravity.CENTER);badge.setPadding(UiResources.dp(this,14),UiResources.dp(this,4),UiResources.dp(this,14),UiResources.dp(this,4));badge.setBackground(rounded(primary,0,UiResources.dp(this,16)));stripHead.addView(badge,new LinearLayout.LayoutParams(-2,-2));
-  stripCard.addView(stripHead,new LinearLayout.LayoutParams(-1,-2));
-  HorizontalScrollView stripScroll=new HorizontalScrollView(this);stripScroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);stripScroll.setHorizontalScrollBarEnabled(false);LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);stripScroll.addView(strip);
-  LinearLayout.LayoutParams ssLp=new LinearLayout.LayoutParams(-1,-2);ssLp.topMargin=UiResources.dp(this,8);stripCard.addView(stripScroll,ssLp);
-  LinearLayout.LayoutParams scLp=new LinearLayout.LayoutParams(-1,-2);scLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),UiResources.dp(this,8));list.addView(stripCard,scLp);
-  // contacts card
-  LinearLayout listCard=new LinearLayout(this);listCard.setOrientation(LinearLayout.VERTICAL);listCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);listCard.setBackground(rounded(cardBg,stroke,UiResources.dp(this,20)));
-  LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(UiResources.dp(this,14),UiResources.dp(this,10),UiResources.dp(this,14),UiResources.dp(this,10));
-  TextView listTitle=tvp("جهات الاتصال",16);boldFont(listTitle);listTitle.setGravity(Gravity.START);head.addView(listTitle,new LinearLayout.LayoutParams(0,-2,1));
-  TextView selAllText=tvp("تحديد الكل",14);selAllText.setTextColor(primary);head.addView(selAllText,new LinearLayout.LayoutParams(-2,-2));
-  CheckBox selAll=new CheckBox(this);head.addView(selAll,new LinearLayout.LayoutParams(-2,-2));listCard.addView(head,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);listCard.addView(rows,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout.LayoutParams lcLp=new LinearLayout.LayoutParams(-1,-2);lcLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),0);list.addView(listCard,lcLp);
-  list.addView(new View(this),new LinearLayout.LayoutParams(1,UiResources.dp(this,96)));
-  // bottom bar
-  if(bulkPickBar!=null&&contentHost!=null)contentHost.removeView(bulkPickBar);
-  bulkPickBar=new LinearLayout(this);bulkPickBar.setOrientation(LinearLayout.HORIZONTAL);bulkPickBar.setGravity(Gravity.CENTER_VERTICAL);bulkPickBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bulkPickBar.setPadding(UiResources.dp(this,14),UiResources.dp(this,10),UiResources.dp(this,14),UiResources.dp(this,10));bulkPickBar.setBackground(rounded(cardBg,stroke,UiResources.dp(this,22)));bulkPickBar.setElevation(UiResources.dp(this,6));
-  LinearLayout barText=new LinearLayout(this);barText.setOrientation(LinearLayout.VERTICAL);TextView barCount=tvp("",16);barCount.setTextColor(primary);boldFont(barCount);barCount.setGravity(Gravity.START);TextView barHint=tvp("يمكنك إضافة المزيد قبل المتابعة",12);barHint.setTextColor(dim);barHint.setGravity(Gravity.START);barText.addView(barCount);barText.addView(barHint);bulkPickBar.addView(barText,new LinearLayout.LayoutParams(0,-2,1));
-  TextView next=tvp("التالي",17);next.setTextColor(0xFFFFFFFF);boldFont(next);next.setGravity(Gravity.CENTER);next.setBackground(rounded(primary,0,UiResources.dp(this,26)));next.setClickable(true);next.setFocusable(true);bulkPickBar.addView(next,new LinearLayout.LayoutParams(UiResources.dp(this,140),UiResources.dp(this,48)));
-  FrameLayout.LayoutParams barLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);barLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),UiResources.dp(this,6));contentHost.addView(bulkPickBar,barLp);
-  final ArrayList<String[]> shown=new ArrayList<>();
-  Runnable refreshSelection=()->{
-   badge.setText(getString(R.string.compose_selected_count_short,bulkPickSelected.size()));stripCard.setVisibility(bulkPickSelected.isEmpty()?View.GONE:View.VISIBLE);
-   strip.removeAllViews();
-   for(String[] person:new ArrayList<>(bulkPickSelected.values())){
-    int idx=Math.max(0,bulkPickAll.indexOf(findPerson(person[1])));
-    LinearLayout item=new LinearLayout(this);item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER_HORIZONTAL);item.setPadding(UiResources.dp(this,8),0,UiResources.dp(this,8),0);
-    FrameLayout av=new FrameLayout(this);av.addView(pickAvatar(idx,56));TextView x=tvp("✕",10);x.setPadding(0,0,0,0);x.setTextColor(0xFFFFFFFF);x.setGravity(Gravity.CENTER);x.setBackground(rounded(UiResources.color(this,R.color.error),0,UiResources.dp(this,10)));av.addView(x,new FrameLayout.LayoutParams(UiResources.dp(this,20),UiResources.dp(this,20),Gravity.BOTTOM|Gravity.START));
-    item.addView(av,new LinearLayout.LayoutParams(UiResources.dp(this,60),UiResources.dp(this,60)));
-    String label=person[0].trim().isEmpty()?person[1]:person[0].trim();TextView nm=tvp(label,13);nm.setGravity(Gravity.CENTER);nm.setSingleLine(true);nm.setEllipsize(android.text.TextUtils.TruncateAt.END);nm.setMaxWidth(UiResources.dp(this,84));item.addView(nm);
-    final String key=pickKey(person[1]);item.setOnClickListener(v->{bulkPickSelected.remove(key);renderPickRows(rows,shown,selAll);});
-    strip.addView(item);
-   }
-   barCount.setText(getString(R.string.pick_selected_bar,bulkPickSelected.size()));
-   boolean all=!shown.isEmpty();for(String[] person:shown)if(!bulkPickSelected.containsKey(pickKey(person[1]))){all=false;break;}
-   selAll.setOnCheckedChangeListener(null);selAll.setChecked(all);selAll.setOnCheckedChangeListener(selAllListener(shown,rows,selAll));
-  };
-  pickRefresh=refreshSelection;
-  q.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){bulkPickQuery=s.toString().trim();if(!bulkPickQuery.isEmpty())bulkPickSelectionMode=true;renderPickRows(rows,shown,selAll);}public void afterTextChanged(android.text.Editable e){}});
-  selAllText.setOnClickListener(v->selAll.setChecked(!selAll.isChecked()));
-  next.setOnClickListener(v->{
-   if(bulkPickSelected.isEmpty()){Toast.makeText(this,"حدد مستلمًا واحدًا على الأقل",Toast.LENGTH_SHORT).show();return;}
-   StringBuilder text=new StringBuilder(bulkDraftNumbers.trim());int added=0;
-   for(String[] person:bulkPickSelected.values()){String number=person[1];if(bulkContainsNumber(text.toString(),number))continue;if(text.length()>0)text.append('\n');text.append(number);if(!person[0].trim().isEmpty())text.append(", ").append(person[0].trim());added++;}
-   bulkDraftNumbers=text.toString();Toast.makeText(this,"أُضيف "+added+" جهة محددة إلى القائمة؛ راجع التكرار قبل الإرسال.",Toast.LENGTH_LONG).show();
-   bulkPickSelected.clear();bulkPickQuery="";bulkReviewExpanded=false;filter="bulk-review";render();
-  });
-  renderPickRows(rows,shown,selAll);
- }
- Runnable pickRefresh;
- String[] findPerson(String number){String key=pickKey(number);for(String[] p:bulkPickAll)if(pickKey(p[1]).equals(key))return p;return null;}
- void boldFont(TextView t){try{t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this,R.font.almarai_bold));}catch(Exception ignored){t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}}
- android.widget.CompoundButton.OnCheckedChangeListener selAllListener(ArrayList<String[]> shown,LinearLayout rows,CheckBox selAll){return (v,checked)->{bulkPickSelectionMode=true;updateBulkPickCheckboxVisibility(rows);for(String[] person:shown){String key=pickKey(person[1]);if(checked)bulkPickSelected.put(key,new String[]{person[0],key});else bulkPickSelected.remove(key);}renderPickRows(rows,shown,selAll);};}
- void renderPickRows(LinearLayout rows,ArrayList<String[]> shown,CheckBox selAll){
-  bulkPickRows=rows;
-  rows.removeAllViews();shown.clear();String qq=bulkPickQuery.toLowerCase(Locale.ROOT);
-  for(int i=0;i<bulkPickAll.size();i++){
-   String[] person=bulkPickAll.get(i);String name=person[0],number=person[1];
-   if(!qq.isEmpty()&&!name.toLowerCase(Locale.ROOT).contains(qq)&&!number.toLowerCase(Locale.ROOT).contains(qq))continue;
-   shown.add(person);final String key=pickKey(number);
-   LinearLayout row=new LinearLayout(this){@Override public boolean performClick(){return super.performClick();}};row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(UiResources.dp(this,12),UiResources.dp(this,10),UiResources.dp(this,10),UiResources.dp(this,10));row.setTag(person);
-   View av=pickAvatar(i,48);row.addView(av);
-   LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
-   TextView nm=tvp(name.isEmpty()?number:name,16);boldFont(nm);nm.setGravity(Gravity.START);labels.addView(nm);
-   if(!name.isEmpty()){TextView num=tvp(number,14);num.setTextColor(UiResources.color(this,R.color.on_surface_variant));num.setGravity(Gravity.START);num.setTextDirection(View.TEXT_DIRECTION_LTR);labels.addView(num);}
-   row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-   CheckBox cb=new CheckBox(this);cb.setChecked(bulkPickSelected.containsKey(key));cb.setVisibility(bulkPickSelectionMode||!bulkPickQuery.trim().isEmpty()?View.VISIBLE:View.INVISIBLE);cb.setOnCheckedChangeListener((v,checked)->setBulkPickChecked(name,key,checked));row.addView(cb);
-   row.setOnClickListener(v->cb.setChecked(!cb.isChecked()));
-   row.setOnLongClickListener(v->{bulkPickSelectionMode=true;bulkPickDragActive=true;bulkPickDragValue=!bulkPickSelected.containsKey(key);bulkPickLastDragKey="";updateBulkPickCheckboxVisibility(rows);applyBulkPickDragSelection(person,bulkPickDragValue);bulkPickLastDragKey=key;v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);requestBulkPickParentInterception(v,true);return true;});
-   row.setOnTouchListener((v,event)->{int action=event.getActionMasked();if(action==android.view.MotionEvent.ACTION_MOVE&&bulkPickDragActive){requestBulkPickParentInterception(v,true);updateBulkPickDragAt(event.getRawY());return true;}if((action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)&&bulkPickDragActive){bulkPickDragActive=false;bulkPickLastDragKey="";requestBulkPickParentInterception(v,false);return true;}if(action==android.view.MotionEvent.ACTION_UP){v.performClick();return true;}return false;});
-   rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
-   View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.divider));LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(-1,1);ll.setMargins(UiResources.dp(this,12),0,UiResources.dp(this,12),0);rows.addView(line,ll);
-  }
-  if(shown.isEmpty())rows.addView(tvp("لا توجد نتائج مطابقة",15));
-  if(pickRefresh!=null)pickRefresh.run();
- }
 
- void setBulkPickChecked(String name,String key,boolean checked){
-  if(checked)bulkPickSelected.put(key,new String[]{name,key});else bulkPickSelected.remove(key);
-  if(pickRefresh!=null)pickRefresh.run();
- }
- void updateBulkPickCheckboxVisibility(LinearLayout rows){
-  if(rows==null)return;
-  for(int i=0;i<rows.getChildCount();i++){
-   View child=rows.getChildAt(i);if(!(child.getTag() instanceof String[]))continue;
-   if(child instanceof ViewGroup&&((ViewGroup)child).getChildCount()>2){
-    View check=((ViewGroup)child).getChildAt(2);
-    if(check instanceof CheckBox)check.setVisibility(bulkPickSelectionMode?View.VISIBLE:View.INVISIBLE);
-   }
-  }
- }
- void requestBulkPickParentInterception(View child,boolean disallow){
-  android.view.ViewParent parent=child.getParent();
-  while(parent!=null){parent.requestDisallowInterceptTouchEvent(disallow);if(parent==bulkPickScroll)break;parent=parent.getParent();}
- }
- void applyBulkPickDragSelection(String[] person,boolean checked){
-  if(person==null||person.length<2)return;
-  String key=pickKey(person[1]);boolean changed=checked?!bulkPickSelected.containsKey(key):bulkPickSelected.containsKey(key);
-  if(checked)bulkPickSelected.put(key,new String[]{person[0],key});else bulkPickSelected.remove(key);
-  if(bulkPickRows!=null){
-   for(int i=0;i<bulkPickRows.getChildCount();i++){
-    View row=bulkPickRows.getChildAt(i);Object tag=row.getTag();
-    if(!(tag instanceof String[]))continue;
-    String[] item=(String[])tag;if(!pickKey(item[1]).equals(key))continue;
-    if(row instanceof ViewGroup&&((ViewGroup)row).getChildCount()>2){
-     View check=((ViewGroup)row).getChildAt(2);
-     if(check instanceof CheckBox){CheckBox box=(CheckBox)check;box.setOnCheckedChangeListener(null);box.setChecked(checked);box.setVisibility(View.VISIBLE);box.setOnCheckedChangeListener((button,isChecked)->setBulkPickChecked(item[0],key,isChecked));}
-    }
-    break;
-   }
-  }
-  if(changed&&pickRefresh!=null)pickRefresh.run();
- }
- void updateBulkPickDragAt(float rawY){
-  if(bulkPickRows==null||bulkPickScroll==null)return;
-  int[] scrollLocation=new int[2];bulkPickScroll.getLocationOnScreen(scrollLocation);
-  int edge=UiResources.dp(this,44);
-  if(rawY<scrollLocation[1]+edge)bulkPickScroll.scrollBy(0,-UiResources.dp(this,20));
-  else if(rawY>scrollLocation[1]+bulkPickScroll.getHeight()-edge)bulkPickScroll.scrollBy(0,UiResources.dp(this,20));
-  int[] rowsLocation=new int[2];bulkPickRows.getLocationOnScreen(rowsLocation);
-  int y=(int)rawY-rowsLocation[1]+bulkPickScroll.getScrollY();
-  for(int i=0;i<bulkPickRows.getChildCount();i++){
-   View row=bulkPickRows.getChildAt(i);Object tag=row.getTag();
-   if(!(tag instanceof String[])||y<row.getTop()||y>row.getBottom())continue;
-   String[] person=(String[])tag;String key=pickKey(person[1]);
-   if(!key.equals(bulkPickLastDragKey)){applyBulkPickDragSelection(person,bulkPickDragValue);bulkPickLastDragKey=key;}
-   break;
-  }
- }
+ void boldFont(TextView t){try{t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this,R.font.almarai_bold));}catch(Exception ignored){t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}}
+
 
  TextView tvp(String text,int sp){TextView t=tv(text,sp);t.setPadding(0,0,0,0);return t;}
 
@@ -962,80 +777,6 @@ void pickContactsForCompose(EditText destination){
   ArrayList<String[]> out=new ArrayList<>();HashSet<String> seen=new HashSet<>();
   for(String line:bulkDraftNumbers.split("\\r?\\n")){String[] p=line.trim().split(",",2);String number=pickKey(p[0].trim());if(!number.matches("\\+?[0-9]{5,20}"))continue;if(seen.add(number))out.add(new String[]{p.length>1?p[1].trim():"",number});}
   return out;
- }
- void removeDraftRecipient(String number){
-  String key=pickKey(number);StringBuilder kept=new StringBuilder();
-  for(String line:bulkDraftNumbers.split("\\r?\\n")){if(line.trim().isEmpty())continue;if(pickKey(line.trim().split(",",2)[0].trim()).equals(key))continue;if(kept.length()>0)kept.append('\n');kept.append(line.trim());}
-  bulkDraftNumbers=kept.toString();
- }
- EditText reviewField(String hint,String value,int which){
-  EditText f=new EditText(this);f.setHint(hint);f.setSingleLine(true);f.setTextSize(14);f.setTextColor(UiResources.color(this,R.color.on_surface));f.setHintTextColor(UiResources.color(this,R.color.on_surface_variant));f.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);f.setPadding(UiResources.dp(this,16),0,UiResources.dp(this,16),0);f.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.card_stroke),UiResources.dp(this,24)));f.setText(value);
-  f.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(which==0)bulkDraftName=s.toString();else bulkDraftGroup=s.toString();}public void afterTextChanged(android.text.Editable e){}});
-  return f;
- }
- void renderBulkReview(){
-  list.setPadding(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,8));
-  final int primary=UiResources.color(this,R.color.primary),cardBg=UiResources.color(this,R.color.card_surface),stroke=UiResources.color(this,R.color.card_stroke),dim=UiResources.color(this,R.color.on_surface_variant);
-  final ArrayList<String[]> recipients=parseDraftRecipients();
-  addBulkScreenHeader("مراجعة المستلمين","bulk-pick");
-  TextView step=tvp("الخطوة 2 من 4",13);step.setTextColor(dim);step.setGravity(Gravity.START);LinearLayout.LayoutParams stepLp=new LinearLayout.LayoutParams(-1,-2);stepLp.setMargins(UiResources.dp(this,8),0,UiResources.dp(this,8),UiResources.dp(this,6));list.addView(step,stepLp);
-  LinearLayout progress=new LinearLayout(this);progress.setOrientation(LinearLayout.HORIZONTAL);progress.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);progress.setBackground(rounded(UiResources.color(this,R.color.primary_container),0,UiResources.dp(this,4)));View fill=new View(this);fill.setBackground(rounded(primary,0,UiResources.dp(this,4)));progress.addView(fill,new LinearLayout.LayoutParams(0,-1,50));progress.addView(new View(this),new LinearLayout.LayoutParams(0,-1,50));LinearLayout.LayoutParams pgLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,6));pgLp.setMargins(UiResources.dp(this,8),0,UiResources.dp(this,8),UiResources.dp(this,10));list.addView(progress,pgLp);
-  // recipients card
-  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);card.setPadding(UiResources.dp(this,14),UiResources.dp(this,12),UiResources.dp(this,14),UiResources.dp(this,8));card.setBackground(rounded(cardBg,stroke,UiResources.dp(this,20)));
-  LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);
-  TextView ttl=tvp("جهات الاتصال المحددة",16);boldFont(ttl);ttl.setGravity(Gravity.START);head.addView(ttl,new LinearLayout.LayoutParams(0,-2,1));
-  TextView cnt=tvp(String.valueOf(recipients.size()),26);cnt.setTextColor(primary);boldFont(cnt);head.addView(cnt,new LinearLayout.LayoutParams(-2,-2));card.addView(head,new LinearLayout.LayoutParams(-1,-2));
-  TextView hint=tvp("يمكنك مراجعة القائمة وحذف أي مستلم قبل المتابعة.",13);hint.setTextColor(dim);hint.setGravity(Gravity.START);LinearLayout.LayoutParams hLp=new LinearLayout.LayoutParams(-1,-2);hLp.topMargin=UiResources.dp(this,4);hLp.bottomMargin=UiResources.dp(this,6);card.addView(hint,hLp);
-  int limit=bulkReviewExpanded?recipients.size():Math.min(5,recipients.size());
-  for(int i=0;i<limit;i++){
-   final String[] person=recipients.get(i);
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);row.setPadding(0,UiResources.dp(this,8),0,UiResources.dp(this,8));
-   row.addView(pickAvatar(i,48));
-   LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
-   TextView nm=tvp(person[0].isEmpty()?person[1]:person[0],16);boldFont(nm);nm.setGravity(Gravity.START);labels.addView(nm);
-   if(!person[0].isEmpty()){TextView num=tvp(person[1],14);num.setTextColor(dim);num.setGravity(Gravity.START);num.setTextDirection(View.TEXT_DIRECTION_LTR);labels.addView(num);}
-   row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-   TextView x=tvp("✕",14);x.setTextColor(0xFFFFFFFF);x.setGravity(Gravity.CENTER);x.setBackground(rounded(UiResources.color(this,R.color.error),0,UiResources.dp(this,16)));x.setContentDescription(getString(R.string.bulk_remove_recipient));x.setClickable(true);x.setOnClickListener(v->{removeDraftRecipient(person[1]);render();});row.addView(x,new LinearLayout.LayoutParams(UiResources.dp(this,32),UiResources.dp(this,32)));
-   card.addView(row,new LinearLayout.LayoutParams(-1,-2));
-   View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.divider));card.addView(line,new LinearLayout.LayoutParams(-1,1));
-  }
-  if(recipients.isEmpty())card.addView(tvp("لا يوجد مستلمون. ارجع واختر جهات اتصال.",14));
-  if(!bulkReviewExpanded&&recipients.size()>limit){TextView more=tvp("مرِّر لمراجعة بقية المستلمين",14);more.setTextColor(dim);more.setGravity(Gravity.CENTER);more.setPadding(0,UiResources.dp(this,10),0,UiResources.dp(this,6));more.setClickable(true);more.setOnClickListener(v->{bulkReviewExpanded=true;render();});card.addView(more,new LinearLayout.LayoutParams(-1,-2));}
-  LinearLayout.LayoutParams cLp=new LinearLayout.LayoutParams(-1,-2);cLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),UiResources.dp(this,10));list.addView(card,cLp);
-  // names card
-  LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);names.setPadding(UiResources.dp(this,14),UiResources.dp(this,12),UiResources.dp(this,14),UiResources.dp(this,14));names.setBackground(rounded(cardBg,stroke,UiResources.dp(this,20)));
-  LinearLayout groupRow=new LinearLayout(this);groupRow.setOrientation(LinearLayout.HORIZONTAL);groupRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-  LinearLayout groupCol=new LinearLayout(this);groupCol.setOrientation(LinearLayout.VERTICAL);
-  TextView gl=tvp("اسم المجموعة (اختياري)",15);boldFont(gl);gl.setGravity(Gravity.START);groupCol.addView(gl,new LinearLayout.LayoutParams(-1,-2));
-  EditText groupField=reviewField("مثال: الأصدقاء",bulkDraftGroup,1);LinearLayout.LayoutParams gfLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,48));gfLp.topMargin=UiResources.dp(this,8);groupCol.addView(groupField,gfLp);
-  groupRow.addView(groupCol,new LinearLayout.LayoutParams(0,-2,1));
-  LinearLayout save=new LinearLayout(this);save.setOrientation(LinearLayout.VERTICAL);save.setGravity(Gravity.CENTER);save.setPadding(UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6));save.setBackground(rounded(UiResources.color(this,R.color.primary_container),0,UiResources.dp(this,16)));save.setClickable(true);save.setFocusable(true);save.setOnClickListener(v->saveReviewAsGroup(recipients));
-  ImageView saveIcon=new ImageView(this);saveIcon.setImageResource(R.drawable.ic_bulk_save);save.addView(saveIcon,new LinearLayout.LayoutParams(UiResources.dp(this,24),UiResources.dp(this,24)));
-  TextView saveText=tvp("حفظ المستلمين كمجموعة",13);saveText.setTextColor(primary);boldFont(saveText);saveText.setGravity(Gravity.CENTER);save.addView(saveText,new LinearLayout.LayoutParams(-2,-2));
-  LinearLayout.LayoutParams svLp=new LinearLayout.LayoutParams(UiResources.dp(this,112),-1);svLp.setMarginEnd(0);svLp.setMarginStart(UiResources.dp(this,10));groupRow.addView(save,svLp);
-  names.addView(groupRow,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout campaignHead=new LinearLayout(this);campaignHead.setOrientation(LinearLayout.HORIZONTAL);campaignHead.setGravity(Gravity.CENTER_VERTICAL);campaignHead.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-  ImageView tagIcon=new ImageView(this);tagIcon.setImageResource(R.drawable.ic_bulk_tag);campaignHead.addView(tagIcon,new LinearLayout.LayoutParams(UiResources.dp(this,22),UiResources.dp(this,22)));
-  TextView cl=tvp("اسم الحملة (اختياري)",15);boldFont(cl);cl.setGravity(Gravity.START);cl.setPadding(UiResources.dp(this,8),0,0,0);campaignHead.addView(cl,new LinearLayout.LayoutParams(0,-2,1));
-  LinearLayout.LayoutParams clLp=new LinearLayout.LayoutParams(-1,-2);clLp.topMargin=UiResources.dp(this,16);names.addView(campaignHead,clLp);
-  EditText campaignField=reviewField("مثال: حملة التوعية",bulkDraftName,0);LinearLayout.LayoutParams cfLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,48));cfLp.topMargin=UiResources.dp(this,8);names.addView(campaignField,cfLp);
-  LinearLayout.LayoutParams nLp=new LinearLayout.LayoutParams(-1,-2);nLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),0);list.addView(names,nLp);
-  list.addView(new View(this),new LinearLayout.LayoutParams(1,UiResources.dp(this,96)));
-  // sticky bar
-  if(bulkPickBar!=null&&contentHost!=null)contentHost.removeView(bulkPickBar);
-  bulkPickBar=new LinearLayout(this);bulkPickBar.setOrientation(LinearLayout.HORIZONTAL);bulkPickBar.setGravity(Gravity.CENTER_VERTICAL);bulkPickBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);bulkPickBar.setPadding(UiResources.dp(this,14),UiResources.dp(this,10),UiResources.dp(this,14),UiResources.dp(this,10));bulkPickBar.setBackground(rounded(cardBg,stroke,UiResources.dp(this,22)));bulkPickBar.setElevation(UiResources.dp(this,6));
-  LinearLayout barText=new LinearLayout(this);barText.setOrientation(LinearLayout.VERTICAL);TextView b1=tvp("جاهز للمتابعة",16);boldFont(b1);b1.setGravity(Gravity.START);TextView b2=tvp(getString(R.string.bulk_ready_count,recipients.size()),14);b2.setTextColor(primary);b2.setGravity(Gravity.START);barText.addView(b1);barText.addView(b2);bulkPickBar.addView(barText,new LinearLayout.LayoutParams(0,-2,1));
-  TextView next=tvp("التالي",17);next.setTextColor(0xFFFFFFFF);boldFont(next);next.setGravity(Gravity.CENTER);next.setBackground(rounded(primary,0,UiResources.dp(this,26)));next.setClickable(true);next.setFocusable(true);
-  next.setOnClickListener(v->{if(recipients.isEmpty()){Toast.makeText(this,"حدد مستلمًا واحدًا على الأقل",Toast.LENGTH_SHORT).show();return;}filter="bulk-compose";render();});
-  bulkPickBar.addView(next,new LinearLayout.LayoutParams(UiResources.dp(this,140),UiResources.dp(this,48)));
-  FrameLayout.LayoutParams barLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);barLp.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),UiResources.dp(this,6));contentHost.addView(bulkPickBar,barLp);
- }
- void saveReviewAsGroup(ArrayList<String[]> recipients){
-  String groupName=bulkDraftGroup.trim();
-  if(groupName.isEmpty()||recipients.isEmpty()){Toast.makeText(this,"أدخل اسم المجموعة ومستلمًا واحدًا على الأقل",Toast.LENGTH_LONG).show();return;}
-  long gid=db.createGroup(groupName);if(gid<0){Toast.makeText(this,"تعذر حفظ المجموعة؛ قد يكون الاسم مستخدمًا من قبل",Toast.LENGTH_LONG).show();return;}
-  for(String[] person:recipients)db.addGroupMember(gid,person[1],person[0]);
-  Toast.makeText(this,getString(R.string.bulk_group_saved,groupName,recipients.size()),Toast.LENGTH_LONG).show();
  }
 
  static boolean isBulkSuccessStatus(String st){return "تم الإرسال".equals(st)||"تم التسليم".equals(st)||"لم يتم التسليم".equals(st)||"sent".equals(st)||"delivered".equals(st);}
