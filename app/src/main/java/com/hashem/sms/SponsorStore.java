@@ -17,7 +17,7 @@ final class SponsorStore {
 
     static final class Entry {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
-        boolean ownLineMatched;
+        boolean ownLineMatched, autoAccepted;
         int limit, used; long expiry, created, localMessageId;
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
     }
@@ -39,6 +39,7 @@ final class SponsorStore {
                 e.limit = o.optInt("limit"); e.used = o.optInt("used");
                 e.expiry = o.optLong("expiry"); e.created = o.optLong("created"); e.localMessageId = o.optLong("localMessageId");
                 e.ownLineMatched = o.optBoolean("ownLineMatched", false);
+                e.autoAccepted = o.optBoolean("autoAccepted", false);
                 out.add(e);
             }
         } catch (JSONException ignored) { }
@@ -70,7 +71,8 @@ final class SponsorStore {
                             .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body)
                             .put("limit", e.limit).put("used", e.used).put("expiry", e.expiry)
                             .put("created", e.created).put("localMessageId", e.localMessageId)
-                            .put("ownLineMatched", e.ownLineMatched);
+                            .put("ownLineMatched", e.ownLineMatched)
+                            .put("autoAccepted", e.autoAccepted);
                     a.put(o);
                 }
             } catch (JSONException ignored) { }
