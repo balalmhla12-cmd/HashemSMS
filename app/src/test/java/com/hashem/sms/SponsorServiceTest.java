@@ -90,4 +90,74 @@ public class SponsorServiceTest {
         assertFalse(SponsorService.shouldAutoAcceptOwnLineNumber(SponsorService.OwnLineStatus.MISMATCH));
     }
 
+
+    @Test public void outgoingRequestBecomesFailedOnlyAfterFailedSendCallback() {
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.OUT;
+        request.id = "REQSEND1";
+        request.peer = "+967771234567";
+        request.state = "sending";
+        store.put(request);
+
+        SponsorService.onControlSendResult(context, "REQ", request.id, request.peer, false);
+        assertEquals("failed", store.find(SponsorStore.OUT, request.id, request.peer).state);
+        // A duplicate/late callback must not change the terminal result.
+        SponsorService.onControlSendResult(context, "REQ", request.id, request.peer, true);
+        assertEquals("failed", store.find(SponsorStore.OUT, request.id, request.peer).state);
+    }
+
+    @Test public void incomingGrantActivatesOnlyAfterSuccessfulAcceptCallback() {
+        SponsorStore.Entry grant = new SponsorStore.Entry();
+        grant.role = SponsorStore.IN;
+        grant.id = "GRANTACC1";
+        grant.peer = "+967771234567";
+        grant.state = "accepting";
+        grant.limit = 5;
+        grant.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
+        store.put(grant);
+
+        SponsorService.onControlSendResult(context, "ACC", grant.id, grant.peer, true);
+        assertEquals(SponsorStore.ACTIVE, store.find(SponsorStore.IN, grant.id, grant.peer).state);
+    }
+
+    @Test public void failedAcceptCallbackRestoresPendingGrantRequest() {
+        SponsorStore.Entry grant = new SponsorStore.Entry();
+        grant.role = SponsorStore.IN;
+        grant.id = "GRANTACC2";
+        grant.peer = "+967771234568";
+        grant.state = "accepting";
+        store.put(grant);
+
+        SponsorService.onControlSendResult(context, "ACC", grant.id, grant.peer, false);
+        assertEquals(SponsorStore.PENDING, store.find(SponsorStore.IN, grant.id, grant.peer).state);
+    }
+
+    @Test public void failedMessageApprovalControlRestoresReservedQuotaOnce() {
+        SponsorStore.Entry grant = new SponsorStore.Entry();
+        grant.role = SponsorStore.IN;
+        grant.id = "GRANTMSG1";
+        grant.peer = "+967771234569";
+        grant.secret = "MSGSECRET";
+        grant.state = SponsorStore.ACTIVE;
+        grant.limit = 5;
+        grant.used = 1;
+        grant.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
+        store.put(grant);
+
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.MESSAGE_IN;
+        request.id = "REQMSG001";
+        request.peer = grant.peer;
+        request.grantId = grant.id;
+        request.secret = grant.secret;
+        request.state = "sending";
+        request.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
+        store.put(request);
+
+        SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
+        SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
+
+        assertEquals("failed", store.find(SponsorStore.MESSAGE_IN, request.id, request.peer).state);
+        assertEquals(0, store.find(SponsorStore.IN, grant.id, grant.peer).used);
+    }
 }
