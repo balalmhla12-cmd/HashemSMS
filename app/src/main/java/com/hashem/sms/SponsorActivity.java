@@ -92,7 +92,8 @@ public class SponsorActivity extends Activity {
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
-            if (SponsorStore.IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) addIncomingCard(e);
+            if (SponsorStore.IN.equals(e.role) && (SponsorStore.PENDING.equals(e.state)
+                    || "accepting".equals(e.state))) addIncomingCard(e);
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
@@ -126,9 +127,13 @@ public class SponsorActivity extends Activity {
                 Toast.makeText(this, R.string.sponsor_invalid_input, Toast.LENGTH_SHORT).show();
                 return;
             }
-            SponsorService.sendRequest(this, p, n);
-            draftPeer = "";
-            Toast.makeText(this, R.string.sponsor_request_sent, Toast.LENGTH_SHORT).show();
+            boolean queued = SponsorService.sendRequest(this, p, n);
+            if (queued) {
+                draftPeer = "";
+                Toast.makeText(this, "جارٍ إرسال طلب التصريح؛ لن يُعد مرسلاً قبل تأكيد الشبكة.", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "تعذّر بدء إرسال الطلب. تحقق من الشريحة والرصيد ثم أعد المحاولة.", Toast.LENGTH_LONG).show();
+            }
             render();
         });
         card.addView(send);
@@ -204,6 +209,12 @@ public class SponsorActivity extends Activity {
 
     private void addIncomingCard(SponsorStore.Entry e) {
         LinearLayout card = card();
+        if ("accepting".equals(e.state)) {
+            card.addView(txt("جارٍ إرسال الموافقة إلى " + e.peer, 16));
+            card.addView(note("لن يصبح التصريح نشطًا حتى يتأكد إرسال رسالة الموافقة."));
+            content.addView(card);
+            return;
+        }
         card.addView(txt(getString(R.string.sponsor_incoming, e.peer, e.limit), 16));
         card.addView(note(getString(R.string.sponsor_incoming_warning)));
         EditText count = field(getString(R.string.sponsor_count_hint), InputType.TYPE_CLASS_NUMBER);
@@ -260,7 +271,11 @@ public class SponsorActivity extends Activity {
                 : SponsorStore.REJECTED.equals(e.state) ? R.string.sponsor_state_rejected
                 : SponsorStore.REVOKED.equals(e.state) ? R.string.sponsor_state_revoked : R.string.sponsor_state_ended;
         card.addView(txt(getString(R.string.sponsor_outgoing, e.peer, getString(stateRes)), 16));
-        if (active) {
+        if ("sending".equals(e.state)) {
+            card.addView(note("جارٍ إرسال طلب التصريح؛ بانتظار تأكيد الشبكة."));
+        } else if ("failed".equals(e.state)) {
+            card.addView(note("فشل إرسال طلب التصريح. لم يُرسل الطلب إلى الطرف الآخر."));
+        } else if (active) {
             card.addView(note(e.limit == 0 ? "تصريح دائم بلا حد — " + e.used + " رسالة مستخدمة"
                     : getString(R.string.sponsor_usage, e.used, e.limit, fmt(e.expiry))));
             card.addView(note("التصريح محفوظ؛ استخدم *711 لإرسال طلب الرسالة عبر المسار المعتمد."));
