@@ -490,47 +490,25 @@ final class BulkSmsFlow {
         details.addView(label(person[0].isEmpty() ? "جهة اتصال" : person[0], 15, true)); TextView number = label(person[1], 13, false); number.setTextColor(UiResources.color(activity, R.color.on_surface_variant)); details.addView(number);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
         TextView remove = label("×", 26, true); remove.setTextColor(UiResources.color(activity, R.color.error)); remove.setGravity(Gravity.CENTER); row.addView(remove, new LinearLayout.LayoutParams(UiResources.dp(activity, 38), UiResources.dp(activity, 44)));
-        remove.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); persistSelectedDraft(); if (savedGroupId > 0) syncSavedGroup(); step = 2; render(); });
+        remove.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); persistSelectedDraft(); if (savedGroupId > 0 && !syncSavedGroup()) Toast.makeText(activity, "تعذّر تحديث المجموعة المحفوظة؛ أعد المحاولة.", Toast.LENGTH_LONG).show(); step = 2; render(); });
         reviewRows.addView(row); View line = new View(activity); line.setBackgroundColor(UiResources.color(activity, R.color.divider)); reviewRows.addView(line, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)));
     }
 
     void saveSelectedGroup() {
         groupName = groupNameField == null ? groupName : groupNameField.getText().toString().trim();
         if (groupName.isEmpty()) { Toast.makeText(activity, "أدخل اسم المجموعة أولاً", Toast.LENGTH_SHORT).show(); return; }
-        if (savedGroupId <= 0) {
-            savedGroupId = activity.db.createGroup(groupName);
-            if (savedGroupId < 0) { Toast.makeText(activity, "تعذّر حفظ المجموعة؛ قد يكون الاسم مستخدمًا من قبل", Toast.LENGTH_LONG).show(); return; }
-        } else {
-            android.content.ContentValues value = new android.content.ContentValues(); value.put("name", groupName);
-            try { activity.db.getWritableDatabase().update("groups", value, "id=?", new String[]{String.valueOf(savedGroupId)}); }
-            catch (Exception error) { Toast.makeText(activity, "تعذّر تحديث اسم المجموعة", Toast.LENGTH_SHORT).show(); return; }
-        }
-        if (!syncSavedGroup()) {
-            Toast.makeText(activity, "تعذّر حفظ أعضاء المجموعة؛ لم يتم اعتماد التغييرات.", Toast.LENGTH_LONG).show();
+        long saved = activity.db.saveGroupWithMembers(savedGroupId, groupName, new ArrayList<>(selected.values()));
+        if (saved <= 0) {
+            Toast.makeText(activity, "تعذّر حفظ المجموعة وأعضائها؛ لم يتم اعتماد أي جزء من التغييرات.", Toast.LENGTH_LONG).show();
             return;
         }
+        savedGroupId = saved;
         Toast.makeText(activity, "تم حفظ المجموعة", Toast.LENGTH_SHORT).show();
     }
 
     boolean syncSavedGroup() {
-        android.database.sqlite.SQLiteDatabase database = activity.db.getWritableDatabase();
-        boolean transactionStarted = false;
-        try {
-            database.beginTransaction();
-            transactionStarted = true;
-            database.delete("group_members", "gid=?", new String[]{String.valueOf(savedGroupId)});
-            for (String[] person : selected.values()) {
-                if (!activity.db.addGroupMember(savedGroupId, person[1], person[0]))
-                    throw new IllegalStateException("Unable to save bulk group member");
-            }
-            database.setTransactionSuccessful();
-            return true;
-        } catch (RuntimeException error) {
-            android.util.Log.e("HashemSMS", "Unable to replace saved bulk group members", error);
-            return false;
-        } finally {
-            if (transactionStarted) database.endTransaction();
-        }
+        return savedGroupId > 0
+                && activity.db.saveGroupWithMembers(savedGroupId, null, new ArrayList<>(selected.values())) > 0;
     }
 
     void addReviewRowAndRender(String[] person) { addReviewRow(person); }
