@@ -505,19 +505,31 @@ final class BulkSmsFlow {
             try { activity.db.getWritableDatabase().update("groups", value, "id=?", new String[]{String.valueOf(savedGroupId)}); }
             catch (Exception error) { Toast.makeText(activity, "تعذّر تحديث اسم المجموعة", Toast.LENGTH_SHORT).show(); return; }
         }
-        syncSavedGroup(); Toast.makeText(activity, "تم حفظ المجموعة", Toast.LENGTH_SHORT).show();
+        if (!syncSavedGroup()) {
+            Toast.makeText(activity, "تعذّر حفظ أعضاء المجموعة؛ لم يتم اعتماد التغييرات.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(activity, "تم حفظ المجموعة", Toast.LENGTH_SHORT).show();
     }
 
-    void syncSavedGroup() {
+    boolean syncSavedGroup() {
         android.database.sqlite.SQLiteDatabase database = activity.db.getWritableDatabase();
-        database.beginTransaction();
+        boolean transactionStarted = false;
         try {
+            database.beginTransaction();
+            transactionStarted = true;
             database.delete("group_members", "gid=?", new String[]{String.valueOf(savedGroupId)});
-            for (String[] person : selected.values())
-                activity.db.addGroupMember(savedGroupId, person[1], person[0]);
+            for (String[] person : selected.values()) {
+                if (!activity.db.addGroupMember(savedGroupId, person[1], person[0]))
+                    throw new IllegalStateException("Unable to save bulk group member");
+            }
             database.setTransactionSuccessful();
+            return true;
+        } catch (RuntimeException error) {
+            android.util.Log.e("HashemSMS", "Unable to replace saved bulk group members", error);
+            return false;
         } finally {
-            database.endTransaction();
+            if (transactionStarted) database.endTransaction();
         }
     }
 
