@@ -53,12 +53,16 @@ final class BulkSmsFlow {
     ContactAdapter adapter;
     EditText query, groupNameField, campaignNameField;
     LinearLayout footer;
-    TextView contactState;
+    TextView contactState, selectedCountLabel;
 
     BulkSmsFlow(MainActivity activity) { this.activity = activity; }
 
     void begin() {
         step = 1;
+        selectionMode = false;
+        dragging = false;
+        dragSelectValue = true;
+        lastDragPosition = RecyclerView.NO_POSITION;
         selected.clear();
         queryText = "";
         groupName = activity.bulkDraftGroup == null ? "" : activity.bulkDraftGroup;
@@ -76,6 +80,12 @@ final class BulkSmsFlow {
     }
 
     void loadContacts() {
+        if (activity.checkSelfPermission("android.permission.READ_CONTACTS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            showContactsPermissionState();
+            requestBulkContactsPermission();
+            return;
+        }
         final long requestStartedAt = android.os.SystemClock.uptimeMillis();
         new Thread(() -> {
             ArrayList<String[]> result = new ArrayList<>();
@@ -83,16 +93,14 @@ final class BulkSmsFlow {
             android.database.Cursor cursor = null;
             Exception failure = null;
             try {
-                if (activity.checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    cursor = activity.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                            new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC");
-                    if (cursor != null) while (cursor.moveToNext()) addContact(result, seen, cursor.getString(0), cursor.getString(1));
-                } else {
-                    cursor = activity.db.listThreads("all");
-                    while (cursor.moveToNext()) addContact(result, seen, "", cursor.getString(cursor.getColumnIndexOrThrow("address")));
-                }
+                cursor = activity.getContentResolver().query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER},
+                        null, null,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC");
+                if (cursor != null) while (cursor.moveToNext())
+                    addContact(result, seen, cursor.getString(0), cursor.getString(1));
             } catch (Exception error) {
                 failure = error;
                 android.util.Log.e("HashemSMS", "Unable to load bulk contacts", error);
@@ -104,15 +112,58 @@ final class BulkSmsFlow {
                 if (step == 1 && flowRoot != null && flowRoot.getVisibility() == View.VISIBLE) {
                     applyFilter(queryText);
                     if (contactState != null) {
-                        contactState.setVisibility(contacts.isEmpty() ? View.VISIBLE : View.GONE);
-                        if (contacts.isEmpty()) contactState.setText(activity.checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                ? "لا توجد جهات اتصال بأرقام هاتف" : "امنح إذن جهات الاتصال لعرض الأسماء والأرقام");
+                        boolean empty = contacts.isEmpty();
+                        contactState.setVisibility(empty ? View.VISIBLE : View.GONE);
+                        contactState.setText(loadFailure != null
+                                ? "تعذّر تحميل جهات الاتصال. اضغط هنا للمحاولة مجددًا."
+                                : empty ? "لا توجد جهات اتصال بأرقام هاتف" : "");
+                        contactState.setOnClickListener(v -> loadContacts());
                     }
                 }
-                if (loadFailure != null) Toast.makeText(activity, "تعذّر تحميل جهات الاتصال؛ يمكنك إضافة رقم يدويًا.", Toast.LENGTH_LONG).show();
-                android.util.Log.d("HashemSMS", "Bulk contacts loaded in " + (android.os.SystemClock.uptimeMillis() - requestStartedAt) + " ms; count=" + result.size());
+                if (loadFailure != null)
+                    Toast.makeText(activity, "تعذّر تحميل جهات الاتصال؛ يمكنك استيراد ملف أو إدخال الأرقام يدويًا.", Toast.LENGTH_LONG).show();
+                android.util.Log.d("HashemSMS", "Bulk contacts loaded in "
+                        + (android.os.SystemClock.uptimeMillis() - requestStartedAt) + " ms; count=" + result.size());
             });
         }, "hashem-bulk-contacts").start();
+    }
+
+    void showContactsPermissionState() {
+        if (contactState == null) return;
+        contactState.setText("يلزم إذن جهات الاتصال لعرض الأسماء والأرقام. يمكنك منح الإذن أو استخدام الاستيراد والإدخال اليدوي.");
+        contactState.setVisibility(View.VISIBLE);
+        contactState.setClickable(true);
+        contactState.setOnClickListener(v -> requestBulkContactsPermission());
+    }
+
+    void requestBulkContactsPermission() {
+        final String permission = "android.permission.READ_CONTACTS";
+        if (activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            loadContacts();
+            return;
+        }
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("runtime_permissions", android.content.Context.MODE_PRIVATE);
+        boolean asked = prefs.getBoolean("bulk_contacts_permission_requested", false);
+        if (asked && !activity.shouldShowRequestPermissionRationale(permission)) {
+            new AlertDialog.Builder(activity)
+                    .setTitle("إذن جهات الاتصال")
+                    .setMessage("لم يعد طلب الإذن يظهر. افتح إعدادات التطبيق وفعّل إذن جهات الاتصال لعرض أسماء المستلمين.")
+                    .setNegativeButton("ليس الآن", null)
+                    .setPositiveButton("فتح الإعدادات", (dialog, which) -> {
+                        android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + activity.getPackageName()));
+                        activity.startActivity(intent);
+                    }).show();
+            return;
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle("السماح بجهات الاتصال")
+                .setMessage("يحتاج اختيار المستلمين إلى قراءة أسماء وأرقام جهات الاتصال لعرض الأسماء الصحيحة. لن نعدّل جهات الاتصال.")
+                .setNegativeButton("ليس الآن", null)
+                .setPositiveButton("منح الإذن", (dialog, which) -> {
+                    prefs.edit().putBoolean("bulk_contacts_permission_requested", true).apply();
+                    activity.requestPermissions(new String[]{permission}, 82);
+                }).show();
     }
 
     void addContact(ArrayList<String[]> target, Set<String> seen, String name, String number) {
@@ -245,8 +296,8 @@ final class BulkSmsFlow {
         LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
         LinearLayout summary = new LinearLayout(activity); summary.setGravity(Gravity.CENTER_VERTICAL); summary.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView selectedTitle = label("جهات الاتصال المحددة", 15, true); summary.addView(selectedTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView count = label(selected.size() + " محددة", 13, true); count.setTextColor(UiResources.color(activity, R.color.primary_variant));
-        summary.addView(count); selectedContent.addView(summary);
+        selectedCountLabel = label(selected.size() + " محددة", 13, true); selectedCountLabel.setTextColor(UiResources.color(activity, R.color.primary_variant));
+        summary.addView(selectedCountLabel); selectedContent.addView(summary);
         ScrollView chipScroll = new ScrollView(activity); chipScroll.setVerticalScrollBarEnabled(true);
         selectedPreview = new LinearLayout(activity); selectedPreview.setOrientation(LinearLayout.VERTICAL); selectedPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); chipScroll.addView(selectedPreview);
         selectedContent.addView(chipScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 48)));
@@ -366,6 +417,7 @@ final class BulkSmsFlow {
     }
 
     void updateSelectedPreview() {
+        if (selectedCountLabel != null) selectedCountLabel.setText(selected.size() + " محددة");
         if (selectedPreview == null) return;
         selectedPreview.removeAllViews();
         for (String[] person : selected.values()) {
@@ -457,8 +509,16 @@ final class BulkSmsFlow {
     }
 
     void syncSavedGroup() {
-        activity.db.getWritableDatabase().delete("group_members", "gid=?", new String[]{String.valueOf(savedGroupId)});
-        for (String[] person : selected.values()) activity.db.addGroupMember(savedGroupId, person[1], person[0]);
+        android.database.sqlite.SQLiteDatabase database = activity.db.getWritableDatabase();
+        database.beginTransaction();
+        try {
+            database.delete("group_members", "gid=?", new String[]{String.valueOf(savedGroupId)});
+            for (String[] person : selected.values())
+                activity.db.addGroupMember(savedGroupId, person[1], person[0]);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
     }
 
     void addReviewRowAndRender(String[] person) { addReviewRow(person); }
