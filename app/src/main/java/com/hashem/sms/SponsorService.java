@@ -115,13 +115,16 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         }
     }
 
-    private static void sendDecisionForGrant(Context c, SponsorStore.Entry request, boolean accepted,
-                                             SponsorStore.Entry grant) {
+    private static boolean sendDecisionForGrant(Context c, SponsorStore.Entry request, boolean accepted,
+                                                SponsorStore.Entry grant) {
         int limit = accepted && grant != null ? grant.limit : -1;
         long expiry = accepted && grant != null ? grant.expiry : 0;
         int used = accepted && grant != null ? grant.used : 0;
-        sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, request.secret,
-                accepted, limit, expiry, used));
+        boolean queued = sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id,
+                request.secret, accepted, limit, expiry, used));
+        if (accepted && !queued)
+            onControlSendImmediateFailure(c, "MESSAGE_ACCEPT", request.id, request.peer);
+        return queued;
     }
 
     private static void onMessageDecision(Context c, SponsorStore store, String from,
@@ -230,7 +233,9 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         if ("once".equals(mode)) {
             request.grantId = "";
             store.put(request);
-            sendControl(c, request.peer, SponsorProtocol.messageDecision(request.id, request.secret, true, -1, 0, 0));
+            boolean queued = sendControl(c, request.peer,
+                    SponsorProtocol.messageDecision(request.id, request.secret, true, -1, 0, 0));
+            if (!queued) onControlSendImmediateFailure(c, "MESSAGE_ACCEPT", request.id, request.peer);
         } else {
             sendDecisionForGrant(c, request, true, grant);
         }
