@@ -108,6 +108,8 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         store.put(request);
         if (shouldAutoAcceptOwnLineNumber(ownLineStatus) && grant != null && grant.isActive(now)
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
+            request.autoAccepted = true;
+            store.put(request);
             grant = store.find(SponsorStore.IN, request.grantId, request.peer);
             sendDecisionForGrant(c, request, true, grant);
         } else {
@@ -260,7 +262,7 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
             SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, operationId, peer);
             if (request == null || !"sending".equals(request.state)) return;
             if (success) {
-                notifyAutoAccepted(c, request);
+                if (request.autoAccepted) notifyAutoAccepted(c, request);
                 startSponsorSms(c, request);
             } else {
                 store.finishMessageSend(operationId, peer, false);
