@@ -84,7 +84,8 @@ public class SponsorActivity extends Activity {
         addRequestCard();
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
-            if (SponsorStore.MESSAGE_IN.equals(e.role) && SponsorStore.PENDING.equals(e.state)) addMessageRequestCard(e);
+            if (SponsorStore.MESSAGE_IN.equals(e.role) && (SponsorStore.PENDING.equals(e.state)
+                    || "failed".equals(e.state))) addMessageRequestCard(e);
         }
         for (int i = all.size() - 1; i >= 0; i--) {
             SponsorStore.Entry e = all.get(i);
@@ -156,6 +157,12 @@ public class SponsorActivity extends Activity {
 
     private void addMessageRequestCard(SponsorStore.Entry e) {
         LinearLayout card = card();
+        if ("failed".equals(e.state)) {
+            card.addView(txt("تعذّر إرسال الموافقة إلى " + e.peer, 16));
+            card.addView(note("لم تُرسل الرسالة الأصلية، ولم يُفعّل التصريح. لم تُخصم الحصة المحجوزة."));
+            content.addView(card);
+            return;
+        }
         card.addView(txt("طلب إرسال رسالة على حسابك", 17));
         card.addView(txt("من: " + e.peer, 14));
         card.addView(txt("إلى: " + e.recipient, 14));
