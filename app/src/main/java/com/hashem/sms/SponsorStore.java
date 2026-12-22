@@ -47,46 +47,67 @@ final class SponsorStore {
         }
     }
 
+    private boolean isPrunable(Entry entry) {
+        if (entry == null || BLOCKED.equals(entry.role)) return false;
+        return "sent".equals(entry.state) || "failed".equals(entry.state)
+                || "expired".equals(entry.state) || REJECTED.equals(entry.state)
+                || REVOKED.equals(entry.state);
+    }
+
     private void save(ArrayList<Entry> list) {
         synchronized (LOCK) {
-        while (list.size() > MAX_ENTRIES) list.remove(0);
-        JSONArray a = new JSONArray();
-        try {
-            for (Entry e : list) {
-                JSONObject o = new JSONObject();
-                o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
-                        .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body).put("limit", e.limit).put("used", e.used)
-                        .put("expiry", e.expiry).put("created", e.created).put("localMessageId", e.localMessageId)
-                        .put("ownLineMatched", e.ownLineMatched);
-                a.put(o);
+            for (int i = 0; list.size() > MAX_ENTRIES && i < list.size();) {
+                if (isPrunable(list.get(i))) list.remove(i);
+                else i++;
             }
-        } catch (JSONException ignored) { }
-        prefs.edit().putString(KEY, a.toString()).apply();
-    
-        
+            if (list.size() > MAX_ENTRIES)
+                android.util.Log.w("HashemSMS", "Sponsor store limit exceeded; preserving active grants and pending requests");
+            JSONArray a = new JSONArray();
+            try {
+                for (Entry e : list) {
+                    JSONObject o = new JSONObject();
+                    o.put("role", e.role).put("id", e.id).put("peer", e.peer).put("state", e.state)
+                            .put("secret", e.secret).put("grantId", e.grantId).put("recipient", e.recipient).put("body", e.body)
+                            .put("limit", e.limit).put("used", e.used).put("expiry", e.expiry)
+                            .put("created", e.created).put("localMessageId", e.localMessageId)
+                            .put("ownLineMatched", e.ownLineMatched);
+                    a.put(o);
+                }
+            } catch (JSONException ignored) { }
+            prefs.edit().putString(KEY, a.toString()).apply();
         }
+    }
+
+    private Entry findInList(ArrayList<Entry> list, String role, String id, String peer) {
+        for (Entry e : list) {
+            if (role.equals(e.role) && id.equals(e.id)
+                    && (peer == null || SponsorGrant.samePhone(e.peer, peer))) return e;
+        }
+        return null;
+    }
+
+    private void putInList(ArrayList<Entry> list, Entry entry) {
+        for (int i = 0; i < list.size(); i++) {
+            Entry current = list.get(i);
+            if (entry.role.equals(current.role) && entry.id.equals(current.id)) {
+                list.set(i, entry);
+                return;
+            }
+        }
+        list.add(entry);
     }
 
     Entry find(String role, String id, String peer) {
         synchronized (LOCK) {
-        for (Entry e : all()) {
-            if (e.role.equals(role) && e.id.equals(id) && (peer == null || SponsorGrant.samePhone(e.peer, peer))) return e;
-        }
-        return null;
-    
+            return findInList(all(), role, id, peer);
         }
     }
 
     void put(Entry entry) {
         synchronized (LOCK) {
-        ArrayList<Entry> list = all();
-        for (int i = 0; i < list.size(); i++) {
-            Entry e = list.get(i);
-            if (e.role.equals(entry.role) && e.id.equals(entry.id)) { list.set(i, entry); save(list); return; }
-        }
-        list.add(entry);
-        save(list);
-    
+            ArrayList<Entry> list = all();
+            putInList(list, entry);
+            save(list);
         }
     }
 
@@ -134,53 +155,55 @@ final class SponsorStore {
     boolean beginMessageSend(String requestId, String peer, String secret,
                                            String mode, int count, long now) {
         synchronized (LOCK) {
-        Entry request = find(MESSAGE_IN, requestId, peer);
-        if (request == null || !PENDING.equals(request.state)
-                || !request.secret.equals(secret) || now >= request.expiry) return false;
-        Entry grant = find(IN, request.grantId, peer);
-        if (grant != null && !grant.secret.equals(secret)) return false;
-        if ("auto".equals(mode)) {
-            if (!request.ownLineMatched || grant == null || !grant.isActive(now)) return false;
-            grant.used++;
-            put(grant);
-        } else if ("always".equals(mode) || "count".equals(mode)) {
-            if ("count".equals(mode) && !SponsorGrant.validMessageLimit(count)) return false;
-            if (grant == null) {
-                grant = new Entry();
-                grant.role = IN; grant.id = request.grantId; grant.peer = request.peer;
-                grant.secret = secret; grant.created = now;
+            ArrayList<Entry> list = all();
+            Entry request = findInList(list, MESSAGE_IN, requestId, peer);
+            if (request == null || !PENDING.equals(request.state)
+                    || !request.secret.equals(secret) || now >= request.expiry) return false;
+            Entry grant = findInList(list, IN, request.grantId, peer);
+            if (grant != null && !grant.secret.equals(secret)) return false;
+            if ("auto".equals(mode)) {
+                if (!request.ownLineMatched || grant == null || !grant.isActive(now)) return false;
+                grant.used++;
+                putInList(list, grant);
+            } else if ("always".equals(mode) || "count".equals(mode)) {
+                if ("count".equals(mode) && !SponsorGrant.validMessageLimit(count)) return false;
+                if (grant == null) {
+                    grant = new Entry();
+                    grant.role = IN; grant.id = request.grantId; grant.peer = request.peer;
+                    grant.secret = secret; grant.created = now;
+                }
+                grant.state = ACTIVE;
+                grant.limit = "always".equals(mode) ? 0 : count;
+                grant.used = 1;
+                grant.expiry = Long.MAX_VALUE;
+                putInList(list, grant);
+            } else if (!"once".equals(mode)) {
+                return false;
             }
-            grant.state = ACTIVE;
-            grant.limit = "always".equals(mode) ? 0 : count;
-            grant.used = 1;
-            grant.expiry = Long.MAX_VALUE;
-            put(grant);
-        } else if (!"once".equals(mode)) {
-            return false;
-        }
-        request.state = "sending";
-        put(request);
-        return true;
-    
+            request.state = "sending";
+            putInList(list, request);
+            save(list);
+            return true;
         }
     }
 
     /** Completes a send once; a failed send restores the reserved grant use. */
     boolean finishMessageSend(String requestId, String peer, boolean success) {
         synchronized (LOCK) {
-        Entry request = find(MESSAGE_IN, requestId, peer);
-        if (request == null || !"sending".equals(request.state)) return false;
-        if (!success) {
-            Entry grant = find(IN, request.grantId, peer);
-            if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
-                grant.used--;
-                put(grant);
+            ArrayList<Entry> list = all();
+            Entry request = findInList(list, MESSAGE_IN, requestId, peer);
+            if (request == null || !"sending".equals(request.state)) return false;
+            if (!success) {
+                Entry grant = findInList(list, IN, request.grantId, peer);
+                if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
+                    grant.used--;
+                    putInList(list, grant);
+                }
             }
-        }
-        request.state = success ? "sent" : "failed";
-        put(request);
-        return true;
-    
+            request.state = success ? "sent" : "failed";
+            putInList(list, request);
+            save(list);
+            return true;
         }
     }
 
