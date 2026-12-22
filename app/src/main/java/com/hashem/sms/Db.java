@@ -240,7 +240,7 @@ public class Db extends SQLiteOpenHelper{
   try{
    database.beginTransaction();started=true;long target=gid;
    if(target<=0){if(name==null||name.trim().isEmpty())return -1;ContentValues group=new ContentValues();group.put("name",name.trim());target=database.insert("groups",null,group);if(target<=0)return -1;}
-   else if(name!=null){if(name.trim().isEmpty())return -1;ContentValues group=new ContentValues();group.put("name",name.trim());if(database.update("groups",group,"id=?",new String[]{String.valueOf(target)})<=0)return -1;}
+   else if(name!=null){if(name.trim().isEmpty())return -1;try(Cursor existing=database.query("groups",new String[]{"id"},"id=?",new String[]{String.valueOf(target)},null,null,null)){if(!existing.moveToFirst())return -1;}ContentValues group=new ContentValues();group.put("name",name.trim());database.update("groups",group,"id=?",new String[]{String.valueOf(target)});}
    database.delete("group_members","gid=?",new String[]{String.valueOf(target)});
    if(members!=null)for(String[] person:members){if(person==null||person.length<2||person[1]==null||person[1].trim().isEmpty())return -1;ContentValues member=new ContentValues();member.put("gid",target);member.put("address",person[1].trim());member.put("name",person[0]==null?"":person[0].trim());if(database.insertWithOnConflict("group_members",null,member,SQLiteDatabase.CONFLICT_REPLACE)<=0)return -1;}
    database.setTransactionSuccessful();return target;
