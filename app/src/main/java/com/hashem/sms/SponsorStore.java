@@ -17,7 +17,10 @@ final class SponsorStore {
 
     static final class Entry {
         String role, id, peer, state, secret = "", grantId = "", recipient = "", body = "";
-        boolean ownLineMatched, autoAccepted, createdGrantForSend;
+        boolean ownLineMatched, autoAccepted, createdGrantForSend, hadGrantBeforeSend;
+        String priorGrantState = "";
+        int priorGrantLimit, priorGrantUsed;
+        long priorGrantExpiry;
         int limit, used; long expiry, created, localMessageId;
         boolean isActive(long now) { return ACTIVE.equals(state) && now < expiry && (limit == 0 || used < limit); }
     }
@@ -41,6 +44,11 @@ final class SponsorStore {
                 e.ownLineMatched = o.optBoolean("ownLineMatched", false);
                 e.autoAccepted = o.optBoolean("autoAccepted", false);
                 e.createdGrantForSend = o.optBoolean("createdGrantForSend", false);
+                e.hadGrantBeforeSend = o.optBoolean("hadGrantBeforeSend", false);
+                e.priorGrantState = o.optString("priorGrantState", "");
+                e.priorGrantLimit = o.optInt("priorGrantLimit");
+                e.priorGrantUsed = o.optInt("priorGrantUsed");
+                e.priorGrantExpiry = o.optLong("priorGrantExpiry");
                 out.add(e);
             }
         } catch (JSONException ignored) { }
@@ -74,7 +82,12 @@ final class SponsorStore {
                             .put("created", e.created).put("localMessageId", e.localMessageId)
                             .put("ownLineMatched", e.ownLineMatched)
                             .put("autoAccepted", e.autoAccepted)
-                            .put("createdGrantForSend", e.createdGrantForSend);
+                            .put("createdGrantForSend", e.createdGrantForSend)
+                            .put("hadGrantBeforeSend", e.hadGrantBeforeSend)
+                            .put("priorGrantState", e.priorGrantState)
+                            .put("priorGrantLimit", e.priorGrantLimit)
+                            .put("priorGrantUsed", e.priorGrantUsed)
+                            .put("priorGrantExpiry", e.priorGrantExpiry);
                     a.put(o);
                 }
             } catch (JSONException ignored) { }
@@ -165,6 +178,13 @@ final class SponsorStore {
                     || !request.secret.equals(secret) || now >= request.expiry) return false;
             Entry grant = findInList(list, IN, request.grantId, peer);
             if (grant != null && !grant.secret.equals(secret)) return false;
+            request.hadGrantBeforeSend = grant != null;
+            if (grant != null) {
+                request.priorGrantState = grant.state;
+                request.priorGrantLimit = grant.limit;
+                request.priorGrantUsed = grant.used;
+                request.priorGrantExpiry = grant.expiry;
+            }
             if ("auto".equals(mode)) {
                 if (!request.ownLineMatched || grant == null || !grant.isActive(now)) return false;
                 grant.used++;
@@ -203,12 +223,18 @@ final class SponsorStore {
                 if (request.createdGrantForSend) {
                     if (grant != null && grant.secret.equals(request.secret))
                         list.remove(grant);
-                } else if (grant != null && grant.secret.equals(request.secret) && grant.used > 0) {
-                    grant.used--;
+                } else if (request.hadGrantBeforeSend && grant != null
+                        && grant.secret.equals(request.secret)) {
+                    grant.state = request.priorGrantState;
+                    grant.limit = request.priorGrantLimit;
+                    grant.used = request.priorGrantUsed;
+                    grant.expiry = request.priorGrantExpiry;
                     putInList(list, grant);
                 }
             }
             request.createdGrantForSend = false;
+            request.hadGrantBeforeSend = false;
+            request.priorGrantState = "";
             request.state = success ? "sent" : "failed";
             putInList(list, request);
             save(list);
