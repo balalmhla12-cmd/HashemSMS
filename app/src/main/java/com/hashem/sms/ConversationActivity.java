@@ -907,7 +907,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(id==2){forwardSelected();mode.finish();return true;}
             if(id==3){
                 ArrayList<Long> ids=new ArrayList<>(selected);
-                MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(ids,true);mainHandler.post(()->{mode.finish();loadMessages(false);Toast.makeText(ConversationActivity.this,"تم تمييز الرسائل المحددة بنجمة",Toast.LENGTH_SHORT).show();});});
+                MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(ids,true);mainHandler.post(()->{mode.finish();Toast.makeText(ConversationActivity.this,"تم تمييز الرسائل المحددة بنجمة",Toast.LENGTH_SHORT).show();});});
                 return true;
             }
             if(id==4){ArrayList<Long> ids=new ArrayList<>(selected);new AlertDialog.Builder(ConversationActivity.this).setTitle("حذف الرسائل؟").setMessage("هل تريد حذف "+ids.size()+" رسالة محددة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{db.deleteMessages(ids);mainHandler.post(()->loadMessages(false));})).show();mode.finish();return true;}
