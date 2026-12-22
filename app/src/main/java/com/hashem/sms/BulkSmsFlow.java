@@ -417,7 +417,7 @@ final class BulkSmsFlow {
     }
 
     void updateSelectedPreview() {
-        if (selectedCountLabel != null) selectedCountLabel.setText(selected.size() + " محددة");
+        if (selectedCountLabel != null) selectedCountLabel.setText(activity.getString(R.string.pick_selected_bar, selected.size()));
         if (selectedPreview == null) return;
         selectedPreview.removeAllViews();
         for (String[] person : selected.values()) {
