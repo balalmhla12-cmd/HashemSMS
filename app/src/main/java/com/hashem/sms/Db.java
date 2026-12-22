@@ -56,12 +56,18 @@ public class Db extends SQLiteOpenHelper{
  }
  public long addBulkMessage(String address,String body,String status,long campaignId){
   if(campaignId<=0)throw new IllegalArgumentException("Invalid bulk campaign id");
-  SQLiteDatabase d=getWritableDatabase();ContentValues row=cv(address,body,"out",status);row.put("bulk_campaign_id",campaignId);
-  long messageId=d.insert("messages",null,row);if(messageId<=0)return messageId;
-  ContentValues update=new ContentValues();update.put("message_id",messageId);update.put("status",status);
-  int changed=d.update("bulk_campaign_recipients",update,"campaign_id=? AND address=?",new String[]{String.valueOf(campaignId),address});
-  if(changed==0){ContentValues member=new ContentValues();member.put("campaign_id",campaignId);member.put("address",address);member.put("display_name","");member.put("message_id",messageId);member.put("status",status);d.insertOrThrow("bulk_campaign_recipients",null,member);}
-  ConversationListCache.invalidateAll();
+  if(address==null||address.trim().isEmpty()||body==null||status==null)return -1;
+  SQLiteDatabase d=getWritableDatabase();long messageId=-1;d.beginTransaction();
+  try{
+   ContentValues row=cv(address,body,"out",status);row.put("bulk_campaign_id",campaignId);
+   messageId=d.insertOrThrow("messages",null,row);
+   ContentValues update=new ContentValues();update.put("message_id",messageId);update.put("status",status);
+   int changed=d.update("bulk_campaign_recipients",update,"campaign_id=? AND address=?",new String[]{String.valueOf(campaignId),address});
+   if(changed==0){ContentValues member=new ContentValues();member.put("campaign_id",campaignId);member.put("address",address);member.put("display_name","");member.put("message_id",messageId);member.put("status",status);d.insertOrThrow("bulk_campaign_recipients",null,member);}
+   d.setTransactionSuccessful();
+  }catch(RuntimeException error){android.util.Log.e("HashemSMS","Unable to save bulk message and recipient link",error);messageId=-1;}
+  finally{d.endTransaction();}
+  if(messageId>0)ConversationListCache.invalidateAll();
   return messageId;
  }
  public void updateBulkRecipientStatus(long messageId,String status){
