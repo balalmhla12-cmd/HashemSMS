@@ -182,6 +182,25 @@ public class SponsorStoreTest {
         assertEquals(1, successes.get());
     }
 
+
+    @Test public void overflowingHistoryNeverEvictsActiveGrantsOrBlockedSenders() {
+        SponsorStore.Entry active = grant("KEEP_ACTIVE", 0);
+        for (int i = 0; i < 205; i++) {
+            SponsorStore.Entry old = new SponsorStore.Entry();
+            old.role = SponsorStore.MESSAGE_OUT;
+            old.id = "OLD_" + i;
+            old.peer = "+967771234567";
+            old.state = "sent";
+            old.created = i;
+            store.put(old);
+        }
+
+        assertNotNull(store.find(SponsorStore.IN, active.id, active.peer));
+        store.blockPeer("+967779999999");
+        assertTrue(store.isBlocked("+967779999999"));
+        assertNotNull(store.find(SponsorStore.IN, active.id, active.peer));
+    }
+
     @Test public void blockedSenderIsRecognized() {
         store.blockPeer("+967771234567");
         assertTrue(store.isBlocked("00967771234567"));
