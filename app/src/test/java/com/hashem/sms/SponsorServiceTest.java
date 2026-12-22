@@ -150,9 +150,13 @@ public class SponsorServiceTest {
         request.peer = grant.peer;
         request.grantId = grant.id;
         request.secret = grant.secret;
-        request.state = "sending";
+        request.state = SponsorStore.PENDING;
+        request.ownLineMatched = true;
         request.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
         store.put(request);
+        assertTrue(store.beginMessageSend(request.id, request.peer, request.secret,
+                "auto", 0, System.currentTimeMillis()));
+        assertEquals(2, store.find(SponsorStore.IN, grant.id, grant.peer).used);
 
         SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
         SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
