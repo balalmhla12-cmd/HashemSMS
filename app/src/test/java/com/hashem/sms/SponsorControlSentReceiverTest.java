@@ -61,4 +61,48 @@ public class SponsorControlSentReceiverTest {
             db.close();
         }
     }
+
+    @Test public void multipartReqCallbackWaitsForAllPartsAndIgnoresLateDuplicates() {
+        Context context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("hashem_sponsor", Context.MODE_PRIVATE).edit().clear().commit();
+        context.getSharedPreferences("hashem_sponsor_control_callbacks", Context.MODE_PRIVATE).edit().clear().commit();
+
+        SponsorStore.Entry request = new SponsorStore.Entry();
+        request.role = SponsorStore.OUT;
+        request.id = "REQMULTI1";
+        request.peer = "+967771234567";
+        request.state = "sending";
+        new SponsorStore(context).put(request);
+
+        String action = context.getPackageName() + ".SPONSOR_CONTROL_SENT.MULTIPART";
+        SponsorControlSentReceiver receiver = new SponsorControlSentReceiver();
+        context.registerReceiver(receiver, new IntentFilter(action));
+        try {
+            Intent first = new Intent(action).putExtra("operation", "REQ")
+                    .putExtra("operationId", request.id).putExtra("peer", request.peer)
+                    .putExtra("partCount", 2).putExtra("partIndex", 0);
+            context.sendOrderedBroadcast(first, null, null, null, Activity.RESULT_OK, null, (Bundle) null);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals("sending", new SponsorStore(context)
+                    .find(SponsorStore.OUT, request.id, request.peer).state);
+
+            Intent second = new Intent(action).putExtra("operation", "REQ")
+                    .putExtra("operationId", request.id).putExtra("peer", request.peer)
+                    .putExtra("partCount", 2).putExtra("partIndex", 1);
+            context.sendOrderedBroadcast(second, null, null, null, Activity.RESULT_CANCELED, null, (Bundle) null);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals("failed", new SponsorStore(context)
+                    .find(SponsorStore.OUT, request.id, request.peer).state);
+
+            Intent lateDuplicate = new Intent(action).putExtra("operation", "REQ")
+                    .putExtra("operationId", request.id).putExtra("peer", request.peer)
+                    .putExtra("partCount", 2).putExtra("partIndex", 1);
+            context.sendOrderedBroadcast(lateDuplicate, null, null, null, Activity.RESULT_OK, null, (Bundle) null);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals("failed", new SponsorStore(context)
+                    .find(SponsorStore.OUT, request.id, request.peer).state);
+        } finally {
+            context.unregisterReceiver(receiver);
+        }
+    }
 }
