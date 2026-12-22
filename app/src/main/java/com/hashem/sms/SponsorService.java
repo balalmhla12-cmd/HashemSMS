@@ -108,6 +108,8 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         store.put(request);
         if (shouldAutoAcceptOwnLineNumber(ownLineStatus) && grant != null && grant.isActive(now)
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
+            request = store.find(SponsorStore.MESSAGE_IN, requestId, from);
+            if (request == null) return;
             request.autoAccepted = true;
             store.put(request);
             grant = store.find(SponsorStore.IN, request.grantId, request.peer);
