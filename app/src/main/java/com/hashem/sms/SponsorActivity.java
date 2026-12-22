@@ -163,7 +163,7 @@ public class SponsorActivity extends Activity {
         RadioGroup choices = new RadioGroup(this);
         choices.setOrientation(RadioGroup.VERTICAL);
         RadioButton once = new RadioButton(this); once.setId(View.generateViewId());
-        once.setText("هذه المرة فقط"); once.setChecked(true);
+        once.setText(getString(R.string.sponsor_decision_once)); once.setChecked(true);
         RadioButton always = new RadioButton(this); always.setId(View.generateViewId());
         always.setText("دائمًا — بلا حد حتى إلغاء التصريح");
         RadioButton fixed = new RadioButton(this); fixed.setId(View.generateViewId());
