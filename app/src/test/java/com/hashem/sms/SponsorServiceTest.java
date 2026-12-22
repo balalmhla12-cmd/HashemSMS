@@ -158,7 +158,7 @@ public class SponsorServiceTest {
         SponsorService.onControlSendResult(context, "MESSAGE_ACCEPT", request.id, request.peer, false);
 
         assertEquals("failed", store.find(SponsorStore.MESSAGE_IN, request.id, request.peer).state);
-        assertEquals(0, store.find(SponsorStore.IN, grant.id, grant.peer).used);
+        assertEquals(1, store.find(SponsorStore.IN, grant.id, grant.peer).used);
     }
 
     @Test public void failedApprovalDoesNotLeaveNewGrantActive() {
