@@ -110,8 +110,6 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
                 && store.beginMessageSend(requestId, from, secret, "auto", 0, now)) {
             grant = store.find(SponsorStore.IN, request.grantId, request.peer);
             sendDecisionForGrant(c, request, true, grant);
-            notifyAutoAccepted(c, request);
-            startSponsorSms(c, request);
         } else {
             notifyMessageRequest(c, request);
         }
@@ -236,12 +234,42 @@ private static void onMessageRequest(Context c, SponsorStore store, String from,
         } else {
             sendDecisionForGrant(c, request, true, grant);
         }
-        startSponsorSms(c, request);
         c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
         return true;
     }
 
-    private static void startSponsorSms(Context c, SponsorStore.Entry request) {
+    static void onControlSendResult(Context c, String operation, String operationId,
+                                    String peer, boolean success) {
+        SponsorStore store = new SponsorStore(c);
+        if ("REQ".equals(operation)) {
+            SponsorStore.Entry e = store.find(SponsorStore.OUT, operationId, peer);
+            if (e == null || !"sending".equals(e.state)) return;
+            e.state = success ? SponsorStore.PENDING : "failed";
+            store.put(e);
+        } else if ("ACC".equals(operation)) {
+            SponsorStore.Entry e = store.find(SponsorStore.IN, operationId, peer);
+            if (e == null || !"accepting".equals(e.state)) return;
+            e.state = success ? SponsorStore.ACTIVE : SponsorStore.PENDING;
+            store.put(e);
+        } else if ("MESSAGE_ACCEPT".equals(operation)) {
+            SponsorStore.Entry request = store.find(SponsorStore.MESSAGE_IN, operationId, peer);
+            if (request == null || !"sending".equals(request.state)) return;
+            if (success) {
+                notifyAutoAccepted(c, request);
+                startSponsorSms(c, request);
+            } else {
+                store.finishMessageSend(operationId, peer, false);
+            }
+        }
+        c.sendBroadcast(new Intent(SmsReceiver.ACTION_SMS_UPDATED).setPackage(c.getPackageName()));
+    }
+
+    static void onControlSendImmediateFailure(Context c, String operation, String operationId,
+                                              String peer) {
+        onControlSendResult(c, operation, operationId, peer, false);
+    }
+
+    static void startSponsorSms(Context c, SponsorStore.Entry request) {
         int sub = SimPreferenceKey.readSubscriptionId(
                 c.getSharedPreferences("hashem_ui", Context.MODE_PRIVATE), request.recipient, -1);
         boolean started = SmsSending.sendSmsInBackground(c, new Db(c), request.recipient,
@@ -505,20 +533,32 @@ static void expirePending(Context c) {
         /** Sends a protocol message directly, without saving it as a conversation message. */
 
     static boolean sendControl(Context c, String to, String text) {
+        String operation = "GENERIC";
+        String operationId = "";
+        SponsorProtocol.Msg parsed = SponsorProtocol.parse(text);
+        if (parsed != null && parsed.args.length > 0) {
+            operationId = parsed.args[0];
+            if (SponsorProtocol.MESSAGE_REQUEST.equals(parsed.type)) operation = "MESSAGE_OUT";
+            else if (SponsorProtocol.MESSAGE_ACCEPT.equals(parsed.type)) operation = "MESSAGE_ACCEPT";
+            else if (SponsorProtocol.REQ.equals(parsed.type)) operation = "REQ";
+            else if (SponsorProtocol.ACC.equals(parsed.type)) operation = "ACC";
+        }
         try {
             SmsManager sm = SmsManager.getDefault();
             ArrayList<String> parts = sm.divideMessage(text);
-            SponsorProtocol.Msg parsed = SponsorProtocol.parse(text);
-            String requestId = parsed != null && SponsorProtocol.MESSAGE_REQUEST.equals(parsed.type)
-                    ? parsed.args[0] : "";
             ArrayList<PendingIntent> sent = new ArrayList<>();
+            int identity = (operation + "." + operationId + "." + to).hashCode();
             for (int i = 0; i < parts.size(); i++) {
                 Intent callback = new Intent(c, SponsorControlSentReceiver.class)
-                        .setAction(c.getPackageName() + ".SPONSOR_CONTROL_SENT." + text.hashCode() + "." + i)
-                        .putExtra("requestId", requestId)
+                        .setAction(c.getPackageName() + ".SPONSOR_CONTROL_SENT."
+                                + operation + "." + identity + "." + i)
+                        .putExtra("operation", operation)
+                        .putExtra("operationId", operationId)
+                        .putExtra("requestId", operationId)
+                        .putExtra("peer", to)
                         .putExtra("partCount", parts.size())
                         .putExtra("partIndex", i);
-                sent.add(PendingIntent.getBroadcast(c, 72000 + Math.abs((text.hashCode() + i) % 100000),
+                sent.add(PendingIntent.getBroadcast(c, 72000 + Math.abs((identity + i) % 100000),
                         callback, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             }
             sm.sendMultipartTextMessage(to, null, parts, sent, null);
@@ -546,12 +586,14 @@ static void expirePending(Context c) {
 
     // ---- actions from the screen ----
 
-    static void sendRequest(Context c, String peer, int count) {
+    static boolean sendRequest(Context c, String peer, int count) {
         SponsorStore.Entry e = new SponsorStore.Entry();
         e.role = SponsorStore.OUT; e.id = SponsorProtocol.newToken(6); e.peer = peer.trim();
-        e.state = SponsorStore.PENDING; e.limit = SponsorGrant.clampLimit(count); e.created = System.currentTimeMillis();
+        e.state = "sending"; e.limit = SponsorGrant.clampLimit(count); e.created = System.currentTimeMillis();
         new SponsorStore(c).put(e);
-        sendControl(c, e.peer, SponsorProtocol.request(e.id, e.limit) + "\n" + c.getString(R.string.sponsor_request_text));
+        boolean queued = sendControl(c, e.peer, SponsorProtocol.request(e.id, e.limit) + "\n" + c.getString(R.string.sponsor_request_text));
+        if (!queued) onControlSendImmediateFailure(c, "REQ", e.id, e.peer);
+        return queued;
     }
 
     static void accept(Context c, String id, int count) {
@@ -560,9 +602,10 @@ static void expirePending(Context c) {
         if (e == null || !SponsorStore.PENDING.equals(e.state)) return;
         e.limit = SponsorGrant.clampLimit(count);
         e.expiry = System.currentTimeMillis() + SponsorProtocol.MAX_DURATION_MS;
-        e.secret = SponsorProtocol.newToken(10); e.state = SponsorStore.ACTIVE;
+        e.secret = SponsorProtocol.newToken(10); e.state = "accepting";
         store.put(e);
-        sendControl(c, e.peer, SponsorProtocol.accept(e.id, e.limit, e.expiry, e.secret));
+        boolean queued = sendControl(c, e.peer, SponsorProtocol.accept(e.id, e.limit, e.expiry, e.secret));
+        if (!queued) onControlSendImmediateFailure(c, "ACC", e.id, e.peer);
     }
 
     static void reject(Context c, String id) {
