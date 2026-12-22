@@ -61,6 +61,31 @@ public class DbBulkCampaignDetailsTest {
     }
 
     @Test
+    public void failedRecipientLinkRollsBackOutgoingMessageInsert() {
+        ArrayList<String[]> recipients = new ArrayList<>();
+        recipients.add(new String[]{"+201000000099", "مستلم"});
+        long campaign = db.createBulkCampaign("حملة ذرية", recipients);
+        db.getWritableDatabase().delete("bulk_campaign_recipients", "campaign_id=?",
+                new String[]{String.valueOf(campaign)});
+        db.getWritableDatabase().execSQL(
+                "CREATE TRIGGER reject_bulk_recipient BEFORE INSERT ON bulk_campaign_recipients " +
+                "BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+
+        long messageId = db.addBulkMessage("+201000000099", "رسالة", "sending", campaign);
+
+        assertEquals(-1, messageId);
+        assertEquals(0, countRows("messages"));
+        assertEquals(0, countRows("bulk_campaign_recipients"));
+    }
+
+    private int countRows(String table) {
+        try (Cursor cursor = db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM " + table, null)) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getInt(0);
+        }
+    }
+
+    @Test
     public void detailsAreScopedToRequestedCampaignOnly() {
         ArrayList<String[]> first = new ArrayList<>();
         first.add(new String[]{"+201000000011", "الأول"});
