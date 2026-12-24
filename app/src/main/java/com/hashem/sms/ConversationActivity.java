@@ -39,6 +39,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private long latestFailedMessageId = -1L;
     private FrameLayout messagesFrame;
     private ImageButton conversationJumpButton;
+    private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive)conversationJumpButton.setVisibility(View.GONE);};
     private boolean jumpToOldestRequested=false;
     private boolean continuousJumpActive=false;
     private int continuousJumpDirection=1;
@@ -173,6 +174,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         loadGeneration.incrementAndGet();
         mainHandler.removeCallbacks(smsUpdateDebounce);
         mainHandler.removeCallbacks(searchDebounce);
+        mainHandler.removeCallbacks(hideConversationJumpButton);
         stopContinuousJump();
         if(activeTranslator!=null){activeTranslator.close();activeTranslator=null;}
         super.onDestroy();
@@ -283,8 +285,14 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             @Override public void onLongPress(android.view.MotionEvent e){startContinuousJump();}
         });
         conversationJumpButton.setOnTouchListener((view,event)->{
+            int action=event.getActionMasked();
+            if(action==android.view.MotionEvent.ACTION_DOWN)mainHandler.removeCallbacks(hideConversationJumpButton);
             jumpGestures.onTouchEvent(event);
-            if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP||event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){stopContinuousJump();return true;}
+            if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+                stopContinuousJump();
+                mainHandler.removeCallbacks(hideConversationJumpButton);
+                mainHandler.postDelayed(hideConversationJumpButton,1200L);
+            }
             return true;
         });
         conversationJumpButton.setVisibility(View.GONE);
@@ -371,10 +379,12 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private void updateConversationJumpButton(){
         if(conversationJumpButton==null||messages==null)return;
         boolean canUp=messages.canScrollVertically(-1),canDown=messages.canScrollVertically(1);
-        if(!canUp&&!canDown){conversationJumpButton.setVisibility(View.GONE);return;}
-        conversationJumpButton.setVisibility(View.VISIBLE);
+        if(!canUp&&!canDown){mainHandler.removeCallbacks(hideConversationJumpButton);conversationJumpButton.setVisibility(View.GONE);return;}
         conversationJumpButton.setRotation(canDown?0f:180f);
         conversationJumpButton.setContentDescription(canDown?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
+        conversationJumpButton.setVisibility(View.VISIBLE);
+        mainHandler.removeCallbacks(hideConversationJumpButton);
+        if(!continuousJumpActive)mainHandler.postDelayed(hideConversationJumpButton,1200L);
     }
 
     private void jumpToConversationEdge(){
@@ -404,6 +414,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(messages==null)return;
         continuousJumpDirection=messages.canScrollVertically(1)?1:-1;
         continuousJumpActive=true;
+        mainHandler.removeCallbacks(hideConversationJumpButton);
+        if(conversationJumpButton!=null)conversationJumpButton.setVisibility(View.VISIBLE);
         mainHandler.removeCallbacks(continuousJumpTask);
         mainHandler.post(continuousJumpTask);
     }
