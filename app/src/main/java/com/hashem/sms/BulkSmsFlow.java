@@ -129,7 +129,7 @@ final class BulkSmsFlow {
 
     void showContactsPermissionState() {
         if (contactState == null) return;
-        contactState.setText("يلزم إذن جهات الاتصال لعرض الأسماء والأرقام. يمكنك منح الإذن أو استخدام الاستيراد والإدخال اليدوي.");
+        contactState.setText("يلزم إذن جهات الاتصال لعرض الأسماء والأرقام. يمكنك منح الإذن ثم متابعة اختيار المستلمين.");
         contactState.setVisibility(View.VISIBLE);
         contactState.setClickable(true);
         contactState.setOnClickListener(v -> requestBulkContactsPermission());
@@ -299,8 +299,8 @@ final class BulkSmsFlow {
         LinearLayout listHeading = new LinearLayout(activity); listHeading.setGravity(Gravity.CENTER_VERTICAL); listHeading.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView allButton = label("□  تحديد الكل", 14, true); allButton.setTextColor(UiResources.color(activity, R.color.primary_variant)); allButton.setPadding(UiResources.dp(activity, 8), 0, UiResources.dp(activity, 8), 0);
         allButton.setOnClickListener(v -> toggleAllVisible());
-        TextView contactsTitle = label("جهات الاتصال", 16, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 42), 1)); listHeading.addView(allButton);
-        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
+        TextView contactsTitle = label("جهات الاتصال", 14, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 34), 1)); listHeading.addView(allButton);
+        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 34)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
 
         recycler = new AccessibleRecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
         adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
