@@ -37,6 +37,12 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean readMarkInFlight = false;
     private long latestFailedMessageId = -1L;
+    private FrameLayout messagesFrame;
+    private ImageButton conversationJumpButton;
+    private boolean jumpToOldestRequested=false;
+    private boolean continuousJumpActive=false;
+    private int continuousJumpDirection=1;
+    private final Runnable continuousJumpTask=new Runnable(){@Override public void run(){if(!continuousJumpActive||messages==null)return;if((continuousJumpDirection>0&&!messages.canScrollVertically(1))||(continuousJumpDirection<0&&!messages.canScrollVertically(-1))){stopContinuousJump();return;}messages.scrollBy(0,continuousJumpDirection*UiResources.dp(ConversationActivity.this,12));mainHandler.postDelayed(this,16L);}};
     private final AtomicInteger loadGeneration = new AtomicInteger();
     private static final int MESSAGE_PAGE_SIZE = 200;
     private int loadedMessageLimit = MESSAGE_PAGE_SIZE;
@@ -167,6 +173,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         loadGeneration.incrementAndGet();
         mainHandler.removeCallbacks(smsUpdateDebounce);
         mainHandler.removeCallbacks(searchDebounce);
+        stopContinuousJump();
         if(activeTranslator!=null){activeTranslator.close();activeTranslator=null;}
         super.onDestroy();
     }
@@ -258,7 +265,33 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             }
         });
         
-        root.addView(messages,new LinearLayout.LayoutParams(-1,0,1));
+        messagesFrame=new FrameLayout(this);
+        messagesFrame.addView(messages,new FrameLayout.LayoutParams(-1,-1));
+        conversationJumpButton=new ImageButton(this);
+        conversationJumpButton.setImageResource(R.drawable.ic_conversation_jump);
+        conversationJumpButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        conversationJumpButton.setPadding(UiResources.dp(this,15),UiResources.dp(this,15),UiResources.dp(this,15),UiResources.dp(this,15));
+        conversationJumpButton.setBackground(rounded(0x99000000,0,50));
+        conversationJumpButton.setContentDescription("الانتقال إلى آخر الرسائل أو أولها");
+        FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(UiResources.dp(this,56),UiResources.dp(this,56),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        jumpLp.bottomMargin=UiResources.dp(this,18);
+        messagesFrame.addView(conversationJumpButton,jumpLp);
+        android.view.GestureDetector jumpGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
+            @Override public boolean onDown(android.view.MotionEvent e){return true;}
+            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){jumpToConversationEdge();return true;}
+            @Override public boolean onDoubleTap(android.view.MotionEvent e){scrollOneConversationPage();return true;}
+            @Override public void onLongPress(android.view.MotionEvent e){startContinuousJump();}
+        });
+        conversationJumpButton.setOnTouchListener((view,event)->{
+            jumpGestures.onTouchEvent(event);
+            if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP||event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){stopContinuousJump();return true;}
+            return true;
+        });
+        conversationJumpButton.setVisibility(View.GONE);
+        root.addView(messagesFrame,new LinearLayout.LayoutParams(-1,0,1));
+        messages.addOnScrollListener(new RecyclerView.OnScrollListener(){
+            @Override public void onScrolled(RecyclerView recyclerView,int dx,int dy){updateConversationJumpButton();}
+        });
         LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerRow.setPadding(UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5));
         LinearLayout leftTools=new LinearLayout(this);leftTools.setOrientation(LinearLayout.VERTICAL);leftTools.setGravity(Gravity.CENTER);leftTools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         ImageButton attachment=iconActionButton(R.drawable.ic_add,"المرفقات",true);attachment.setScaleType(ImageView.ScaleType.CENTER_INSIDE);attachment.setPadding(UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6),UiResources.dp(this,6));leftTools.addView(attachment,new LinearLayout.LayoutParams(UiResources.dp(this,44),UiResources.dp(this,46)));
@@ -333,6 +366,51 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(normalized.equals("you")||normalized.contains("youtel"))return "يو";
         if(value.isEmpty()||normalized.matches("sim[0-9]*"))return "الشريحة "+(slot+1);
         return value;
+    }
+
+    private void updateConversationJumpButton(){
+        if(conversationJumpButton==null||messages==null)return;
+        boolean canUp=messages.canScrollVertically(-1),canDown=messages.canScrollVertically(1);
+        if(!canUp&&!canDown){conversationJumpButton.setVisibility(View.GONE);return;}
+        conversationJumpButton.setVisibility(View.VISIBLE);
+        conversationJumpButton.setRotation(canDown?0f:180f);
+        conversationJumpButton.setContentDescription(canDown?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
+    }
+
+    private void jumpToConversationEdge(){
+        if(messages==null||messageAdapter==null)return;
+        if(messages.canScrollVertically(1)){
+            int last=messageAdapter.getItemCount()-1;
+            if(last>=0)messages.smoothScrollToPosition(last);
+        }else{
+            if(search!=null&&!search.getText().toString().trim().isEmpty()){
+                messages.smoothScrollToPosition(0);
+                return;
+            }
+            if(hasMoreOlderMessages){
+                jumpToOldestRequested=true;
+                if(!loadingOlderPage)loadOlderMessages();
+            }else messages.smoothScrollToPosition(0);
+        }
+    }
+
+    private void scrollOneConversationPage(){
+        if(messages==null)return;
+        int direction=messages.canScrollVertically(1)?1:-1;
+        messages.smoothScrollBy(0,direction*Math.max(UiResources.dp(this,160),messages.getHeight()));
+    }
+
+    private void startContinuousJump(){
+        if(messages==null)return;
+        continuousJumpDirection=messages.canScrollVertically(1)?1:-1;
+        continuousJumpActive=true;
+        mainHandler.removeCallbacks(continuousJumpTask);
+        mainHandler.post(continuousJumpTask);
+    }
+
+    private void stopContinuousJump(){
+        continuousJumpActive=false;
+        mainHandler.removeCallbacks(continuousJumpTask);
     }
 
     private void loadOlderMessages(){
@@ -488,6 +566,11 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                         }
                     }
                     loadingOlderPage=false;
+                    updateConversationJumpButton();
+                    if(jumpToOldestRequested){
+                        if(hasMoreOlderMessages)mainHandler.post(this::loadOlderMessages);
+                        else{jumpToOldestRequested=false;messages.post(()->messages.smoothScrollToPosition(0));}
+                    }
                 });
             });
         });
