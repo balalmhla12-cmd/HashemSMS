@@ -284,11 +284,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         simSelectorButton.setCompoundDrawablePadding(UiResources.dp(this,5));
         simSelectorButton.setOnClickListener(v->openSimPicker());
         container.addView(simSelectorButton,new LinearLayout.LayoutParams(-1,UiResources.dp(this,56)));
-        Button send=actionButton("",true);
-        send.setContentDescription("إرسال الرسالة");
-        send.setCompoundDrawablesWithIntrinsicBounds(0,0,0,0);
-        ImageView sendIcon=new ImageView(this);sendIcon.setImageResource(R.drawable.ic_send);sendIcon.setColorFilter(UiResources.color(this,R.color.on_primary));sendIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        send.setText("");
+        ImageButton send=iconActionButton(R.drawable.ic_send,"إرسال الرسالة",true);
         send.setOnClickListener(v->send());
         LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,64));sendLp.topMargin=UiResources.dp(this,8);
         container.addView(send,sendLp);
@@ -318,7 +314,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
             if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){simSelectorButton.setText(String.valueOf(info.getSimSlotIndex()+1));return;}
             simSelectorButton.setText("؟");
-        }catch(SecurityException|RuntimeException e){simSelectorButton.setText("SIM");}
+        }catch(RuntimeException e){simSelectorButton.setText("SIM");}
     }
 
     private String localizedSimLabel(String raw,int slot){
