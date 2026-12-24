@@ -296,7 +296,7 @@ void launchSystemContactDelete(String address){
   void applyThreadSearch(){if(!isThreadListFilter(filter)||isFinishing()||isDestroyed())return;final String query=search.getText().toString().trim().toLowerCase(Locale.ROOT);final long generation=++filterGeneration;final ArrayList<ThreadItem> snapshot=new ArrayList<>(allThreadItems);if(pendingFilterTask!=null)pendingFilterTask.cancel(true);pendingFilterTask=DATA_EXECUTOR.submit(()->{ArrayList<ThreadItem> result=new ArrayList<>();for(ThreadItem item:snapshot){if(Thread.currentThread().isInterrupted())return;if(query.isEmpty()||item.address.toLowerCase(Locale.ROOT).contains(query)||(!item.locked&&item.body.toLowerCase(Locale.ROOT).contains(query))||item.contact.toLowerCase(Locale.ROOT).contains(query))result.add(item);}runOnUiThread(()->{if(generation!=filterGeneration||!isThreadListFilter(filter)||isFinishing()||isDestroyed())return;threadAdapter.submitList(result,()->{if(!isFinishing()&&!isDestroyed())updateConversationSelectionBar();});boolean showDefaultSetup=result.isEmpty()&&query.isEmpty()&&"all".equals(filter)
       &&!getPackageName().equals(Telephony.Sms.getDefaultSmsPackage(MainActivity.this));
      if(showDefaultSetup){
-      emptyThreadsView.setText("رسائلك ستظهر هنا\\nاجعل هاشم SMS تطبيق الرسائل الافتراضي لعرض الرسائل الموجودة واستقبال الجديدة.\\nاضغط هنا للتعيين");
+      emptyThreadsView.setText("رسائلك ستظهر هنا\nاجعل هاشم SMS تطبيق الرسائل الافتراضي لعرض الرسائل الموجودة واستقبال الجديدة.\nاضغط هنا للتعيين");
       emptyThreadsView.setTextColor(UiResources.color(MainActivity.this,R.color.primary_variant));
       emptyThreadsView.setOnClickListener(v->requestDefault());
       emptyThreadsView.setClickable(true);emptyThreadsView.setFocusable(true);
