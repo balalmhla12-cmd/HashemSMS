@@ -261,6 +261,14 @@ public class Db extends SQLiteOpenHelper{
   int safeLimit=Math.max(1,limit);
   return getReadableDatabase().rawQuery("SELECT * FROM (SELECT * FROM messages WHERE address=? AND trash=0 AND type!='trash' ORDER BY ts DESC,id DESC LIMIT ?) ORDER BY ts ASC,id ASC",new String[]{address,String.valueOf(safeLimit)});
  }
+ public long latestFailedMessageId(String address){
+  if(address==null||address.trim().isEmpty())return -1L;
+  Cursor c=null;
+  try{
+   c=getReadableDatabase().rawQuery("SELECT id FROM messages WHERE address=? AND type='out' AND trash=0 AND (LOWER(COALESCE(status,'')) LIKE '%fail%' OR COALESCE(status,'') LIKE '%فشل%' OR COALESCE(status,'') LIKE '%لم يتم%') AND NOT EXISTS (SELECT 1 FROM schedules WHERE schedules.id=messages.id) ORDER BY ts DESC,id DESC LIMIT 1",new String[]{address});
+   return c.moveToFirst()?c.getLong(0):-1L;
+  }finally{if(c!=null)c.close();}
+ }
  private String threadSearchPattern(String query){
   String escaped=query==null?"":query.replace("\\","\\\\").replace("%","\\%").replace("_","\\_");
   return "%"+escaped+"%";
