@@ -22,6 +22,7 @@
   <activity android:name=".AppLockActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" />
   <activity android:name=".ConversationActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".SettingsActivity" android:exported="false" android:label="@string/settings_title"/>
+  <activity android:name=".TabManagementActivity" android:exported="false" android:label="ترتيب وإظهار التبويبات"/>
   <activity android:name=".SponsorActivity" android:exported="false" android:label="@string/sponsor_title"/>
   <receiver android:name=".SponsorDecisionReceiver" android:exported="false"/>
   <receiver android:name=".SponsorControlSentReceiver" android:exported="false"/>
