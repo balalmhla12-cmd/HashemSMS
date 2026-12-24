@@ -41,6 +41,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private ImageButton conversationJumpButton;
     private boolean jumpToOldestRequested=false;
     private boolean continuousJumpActive=false;
+    private int conversationJumpDirection=1;
     private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive)conversationJumpButton.setVisibility(View.GONE);};
     private int continuousJumpDirection=1;
     private final Runnable continuousJumpTask=new Runnable(){@Override public void run(){if(!continuousJumpActive||messages==null)return;if((continuousJumpDirection>0&&!messages.canScrollVertically(1))||(continuousJumpDirection<0&&!messages.canScrollVertically(-1))){stopContinuousJump();return;}messages.scrollBy(0,continuousJumpDirection*UiResources.dp(ConversationActivity.this,12));mainHandler.postDelayed(this,16L);}};
@@ -304,7 +305,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         conversationJumpButton.setVisibility(View.GONE);
         root.addView(messagesFrame,new LinearLayout.LayoutParams(-1,0,1));
         messages.addOnScrollListener(new RecyclerView.OnScrollListener(){
-            @Override public void onScrolled(RecyclerView recyclerView,int dx,int dy){updateConversationJumpButton();}
+            @Override public void onScrolled(RecyclerView recyclerView,int dx,int dy){if(dy>0)conversationJumpDirection=1;else if(dy<0)conversationJumpDirection=-1;updateConversationJumpButton();}
         });
         LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerRow.setPadding(UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5));
         LinearLayout leftTools=new LinearLayout(this);leftTools.setOrientation(LinearLayout.VERTICAL);leftTools.setGravity(Gravity.CENTER);leftTools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -386,8 +387,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(conversationJumpButton==null||messages==null)return;
         boolean canUp=messages.canScrollVertically(-1),canDown=messages.canScrollVertically(1);
         if(!canUp&&!canDown){mainHandler.removeCallbacks(hideConversationJumpButton);conversationJumpButton.setVisibility(View.GONE);return;}
-        conversationJumpButton.setRotation(canDown?0f:180f);
-        conversationJumpButton.setContentDescription(canDown?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
+        conversationJumpButton.setRotation(conversationJumpDirection>0?0f:180f);
+        conversationJumpButton.setContentDescription(conversationJumpDirection>0?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
         conversationJumpButton.setVisibility(View.VISIBLE);
         mainHandler.removeCallbacks(hideConversationJumpButton);
         if(!continuousJumpActive)mainHandler.postDelayed(hideConversationJumpButton,1200L);
@@ -395,7 +396,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     private void jumpToConversationEdge(){
         if(messages==null||messageAdapter==null)return;
-        if(messages.canScrollVertically(1)){
+        if(conversationJumpDirection>0){
             int last=messageAdapter.getItemCount()-1;
             if(last>=0)messages.smoothScrollToPosition(last);
         }else{
@@ -412,7 +413,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     private void jumpToConversationBoundary(){
         if(messages==null||messageAdapter==null)return;
-        if(messages.canScrollVertically(1)){
+        if(conversationJumpDirection>0){
             int last=messageAdapter.getItemCount()-1;
             if(last>=0)messages.smoothScrollToPosition(last);
             return;
@@ -434,7 +435,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     private void startContinuousJump(){
         if(messages==null)return;
-        continuousJumpDirection=messages.canScrollVertically(1)?1:-1;
+        continuousJumpDirection=conversationJumpDirection;
         continuousJumpActive=true;
         mainHandler.removeCallbacks(hideConversationJumpButton);
         if(conversationJumpButton!=null)conversationJumpButton.setVisibility(View.VISIBLE);
