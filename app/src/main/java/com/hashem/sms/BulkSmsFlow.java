@@ -66,7 +66,6 @@ final class BulkSmsFlow {
         selected.clear();
         queryText = "";
         groupName = activity.bulkDraftGroup == null ? "" : activity.bulkDraftGroup;
-        activity.bulkDraftGroup = "";
         campaignName = activity.bulkDraftName == null ? "" : activity.bulkDraftName;
         savedGroupId = -1;
         seedFromNumbers(activity.pendingBulkNumbers);
@@ -458,7 +457,18 @@ final class BulkSmsFlow {
         LinearLayout naming = card();
         TextView groupLabel = label("اسم المجموعة (اختياري)", 16, true); naming.addView(groupLabel);
         LinearLayout groupRow = new LinearLayout(activity); groupRow.setGravity(Gravity.CENTER_VERTICAL); groupRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        groupNameField = field("مثال: الأصدقاء"); groupNameField.setText(groupName); groupRow.addView(groupNameField, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 50), 1));
+        groupNameField = field("مثال: الأصدقاء");
+        groupNameField.setText(groupName);
+        groupNameField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                groupName = s.toString();
+                activity.bulkDraftGroup = groupName;
+                activity.saveBulkDraft();
+            }
+            public void afterTextChanged(android.text.Editable editable) {}
+        });
+        groupRow.addView(groupNameField, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 50), 1));
         Button save = activity.button(savedGroupId > 0 ? "تم الحفظ" : "حفظ المستلمين كمجموعة"); save.setTextSize(12); save.setOnClickListener(v -> saveSelectedGroup());
         LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(UiResources.dp(activity, 148), UiResources.dp(activity, 50)); saveLp.setMargins(UiResources.dp(activity, 8), 0, 0, 0); groupRow.addView(save, saveLp); naming.addView(groupRow);
         View divider = new View(activity); divider.setBackgroundColor(UiResources.color(activity, R.color.divider)); LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 1)); dividerLp.topMargin = UiResources.dp(activity, 10); dividerLp.bottomMargin = UiResources.dp(activity, 8); naming.addView(divider, dividerLp);
