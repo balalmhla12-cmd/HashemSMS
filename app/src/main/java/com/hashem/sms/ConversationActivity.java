@@ -272,16 +272,17 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         conversationJumpButton=new ImageButton(this);
         conversationJumpButton.setImageResource(R.drawable.ic_conversation_jump);
         conversationJumpButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        conversationJumpButton.setPadding(UiResources.dp(this,15),UiResources.dp(this,15),UiResources.dp(this,15),UiResources.dp(this,15));
-        conversationJumpButton.setBackground(rounded(0x99000000,0,50));
+        conversationJumpButton.setPadding(UiResources.dp(this,9),UiResources.dp(this,9),UiResources.dp(this,9),UiResources.dp(this,9));
+        conversationJumpButton.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.card_stroke),40));
+        conversationJumpButton.setColorFilter(UiResources.color(this,R.color.primary_variant));
         conversationJumpButton.setContentDescription("الانتقال إلى آخر الرسائل أو أولها");
-        FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(UiResources.dp(this,56),UiResources.dp(this,56),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        jumpLp.bottomMargin=UiResources.dp(this,18);
+        FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,40),Gravity.BOTTOM|Gravity.END);
+        jumpLp.setMargins(0,0,UiResources.dp(this,12),UiResources.dp(this,10));
         messagesFrame.addView(conversationJumpButton,jumpLp);
         android.view.GestureDetector jumpGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(android.view.MotionEvent e){return true;}
             @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){jumpToConversationEdge();return true;}
-            @Override public boolean onDoubleTap(android.view.MotionEvent e){scrollOneConversationPage();return true;}
+            @Override public boolean onDoubleTap(android.view.MotionEvent e){jumpToConversationBoundary();return true;}
             @Override public void onLongPress(android.view.MotionEvent e){startContinuousJump();}
         });
         conversationJumpButton.setOnTouchListener((view,event)->{
@@ -407,6 +408,22 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 if(!loadingOlderPage)loadOlderMessages();
             }else messages.smoothScrollToPosition(0);
         }
+    }
+
+    private void jumpToConversationBoundary(){
+        if(messages==null||messageAdapter==null)return;
+        if(messages.canScrollVertically(1)){
+            int last=messageAdapter.getItemCount()-1;
+            if(last>=0)messages.smoothScrollToPosition(last);
+            return;
+        }
+        if(search!=null&&!search.getText().toString().trim().isEmpty()){
+            messages.smoothScrollToPosition(0);
+            return;
+        }
+        jumpToOldestRequested=true;
+        if(!loadingOlderPage&&hasMoreOlderMessages)loadOlderMessages();
+        else if(!hasMoreOlderMessages)messages.smoothScrollToPosition(0);
     }
 
     private void scrollOneConversationPage(){
