@@ -43,5 +43,7 @@ public class ContactsLogicTest {
     @Test public void rejectsEmptyAndDifferentNumbers() {
         assertFalse(ContactsLogic.matchesNumber("", "+967777123456"));
         assertFalse(ContactsLogic.matchesNumber("0777123456", "0555111222"));
+        assertFalse(ContactsLogic.matchesNumber("0777123456", "77123456"));
+        assertFalse(ContactsLogic.matchesNumber("0777123456", "777123457"));
     }
 }

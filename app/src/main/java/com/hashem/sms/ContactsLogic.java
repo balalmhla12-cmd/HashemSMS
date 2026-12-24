@@ -25,19 +25,12 @@ final class ContactsLogic {
     }
 
     static String normalizeDigits(String input) {
-        if (input == null) return "";
-        String digits = input.replaceAll("[^0-9]", "");
-        if (digits.startsWith("00")) digits = digits.substring(2);
-        return digits;
+        return SponsorGrant.identityKey(input);
     }
 
+    /** Identity matching must use the single canonical Yemeni mobile policy. */
     static boolean matchesNumber(String first, String second) {
-        String a = normalizeDigits(first);
-        String b = normalizeDigits(second);
-        if (a.isEmpty() || b.isEmpty()) return false;
-        if (a.equals(b)) return true;
-        return a.length() >= 9 && b.length() >= 9
-                && a.regionMatches(a.length() - 9, b, b.length() - 9, 9);
+        return SponsorGrant.samePhone(first, second);
     }
 
     static List<String> deduplicateNumbers(List<String> numbers) {
