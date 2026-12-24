@@ -170,6 +170,8 @@ public final class SettingsActivity extends AppCompatActivity {
                 "حجم النص تكبير تصغير الرسائل الفقاعات المحادثات", this::showMessageTextSize);
         row("إجراءات السحب", "تخصيص ما يحدث عند سحب المحادثة يميناً أو يساراً", R.drawable.ic_settings,
                 "إجراءات السحب اليمين اليسار أرشفة قفل اتصال رسالة تثبيت حذف", this::showSwipeActionsSettings);
+        row("ترتيب وإظهار التبويبات", "إدارة ترتيب التبويبات الظاهرة والمخفية", R.drawable.ic_settings,
+                "ترتيب التبويبات إظهار إخفاء العين", () -> startActivity(new Intent(this, TabManagementActivity.class)));
 
         section(R.string.settings_privacy, "الخصوصية والحماية قفل التطبيق حظر الأرقام المزعجة الصلاحيات");
         row(R.string.settings_privacy, R.string.settings_privacy_desc, R.drawable.ic_block,
