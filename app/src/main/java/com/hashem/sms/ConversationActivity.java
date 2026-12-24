@@ -305,8 +305,14 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(simSelectorButton==null)return;
         android.content.SharedPreferences prefs=getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE);
         String key=SimPreferenceKey.forAddress(address);
-        if(!prefs.contains(key)){simSelectorButton.setText("SIM");return;}
-        int saved=prefs.getInt(key,-2);
+        int saved;
+        if(prefs.contains(key))saved=prefs.getInt(key,-2);
+        else{
+            DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
+            if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setText("افتراضي");return;}
+            if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setText("SIM");return;}
+            saved=deviceDefault.subscriptionId;
+        }
         if(saved==-1){simSelectorButton.setText("افتراضي");return;}
         if(saved<0){simSelectorButton.setText("؟");return;}
         if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){simSelectorButton.setText("SIM");return;}
