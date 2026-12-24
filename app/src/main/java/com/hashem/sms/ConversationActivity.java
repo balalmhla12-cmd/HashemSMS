@@ -39,9 +39,9 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private long latestFailedMessageId = -1L;
     private FrameLayout messagesFrame;
     private ImageButton conversationJumpButton;
-    private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive)conversationJumpButton.setVisibility(View.GONE);};
     private boolean jumpToOldestRequested=false;
     private boolean continuousJumpActive=false;
+    private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive)conversationJumpButton.setVisibility(View.GONE);};
     private int continuousJumpDirection=1;
     private final Runnable continuousJumpTask=new Runnable(){@Override public void run(){if(!continuousJumpActive||messages==null)return;if((continuousJumpDirection>0&&!messages.canScrollVertically(1))||(continuousJumpDirection<0&&!messages.canScrollVertically(-1))){stopContinuousJump();return;}messages.scrollBy(0,continuousJumpDirection*UiResources.dp(ConversationActivity.this,12));mainHandler.postDelayed(this,16L);}};
     private final AtomicInteger loadGeneration = new AtomicInteger();
