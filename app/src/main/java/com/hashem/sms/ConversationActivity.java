@@ -288,7 +288,12 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             int action=event.getActionMasked();
             if(action==android.view.MotionEvent.ACTION_DOWN)mainHandler.removeCallbacks(hideConversationJumpButton);
             jumpGestures.onTouchEvent(event);
-            if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+            if(action==android.view.MotionEvent.ACTION_UP){
+                view.performClick();
+                stopContinuousJump();
+                mainHandler.removeCallbacks(hideConversationJumpButton);
+                mainHandler.postDelayed(hideConversationJumpButton,1200L);
+            }else if(action==android.view.MotionEvent.ACTION_CANCEL){
                 stopContinuousJump();
                 mainHandler.removeCallbacks(hideConversationJumpButton);
                 mainHandler.postDelayed(hideConversationJumpButton,1200L);
