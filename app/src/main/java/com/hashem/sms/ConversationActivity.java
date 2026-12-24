@@ -321,6 +321,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){simSelectorButton.setText(String.valueOf(info.getSimSlotIndex()+1));return;}
             simSelectorButton.setText(R.string.conversation_sim_unknown);
         }catch(RuntimeException e){simSelectorButton.setText(R.string.conversation_sim_label);}
+        simSelectorButton.setContentDescription(getString(R.string.settings_sim));
     }
 
     private String localizedSimLabel(String raw,int slot){
