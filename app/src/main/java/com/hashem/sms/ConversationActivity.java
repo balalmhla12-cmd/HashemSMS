@@ -309,18 +309,18 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(prefs.contains(key))saved=prefs.getInt(key,-2);
         else{
             DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
-            if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setText("افتراضي");return;}
-            if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setText("SIM");return;}
+            if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setText(R.string.conversation_sim_default);return;}
+            if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setText(R.string.conversation_sim_label);return;}
             saved=deviceDefault.subscriptionId;
         }
-        if(saved==-1){simSelectorButton.setText("افتراضي");return;}
-        if(saved<0){simSelectorButton.setText("؟");return;}
-        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){simSelectorButton.setText("SIM");return;}
+        if(saved==-1){simSelectorButton.setText(R.string.conversation_sim_default);return;}
+        if(saved<0){simSelectorButton.setText(R.string.conversation_sim_unknown);return;}
+        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){simSelectorButton.setText(R.string.conversation_sim_label);return;}
         try{
             java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
             if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){simSelectorButton.setText(String.valueOf(info.getSimSlotIndex()+1));return;}
-            simSelectorButton.setText("؟");
-        }catch(RuntimeException e){simSelectorButton.setText("SIM");}
+            simSelectorButton.setText(R.string.conversation_sim_unknown);
+        }catch(RuntimeException e){simSelectorButton.setText(R.string.conversation_sim_label);}
     }
 
     private String localizedSimLabel(String raw,int slot){
