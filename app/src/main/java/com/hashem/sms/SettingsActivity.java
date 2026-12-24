@@ -168,6 +168,8 @@ public final class SettingsActivity extends AppCompatActivity {
         section(R.string.settings_conversations, "المحادثات حجم النص الفقاعات التمرير الردود السريعة");
         row(R.string.settings_message_size, R.string.settings_message_size_desc, R.drawable.ic_settings,
                 "حجم النص تكبير تصغير الرسائل الفقاعات المحادثات", this::showMessageTextSize);
+        row("إجراءات السحب", "تخصيص ما يحدث عند سحب المحادثة يميناً أو يساراً", R.drawable.ic_settings,
+                "إجراءات السحب اليمين اليسار أرشفة قفل اتصال رسالة تثبيت حذف", this::showSwipeActionsSettings);
 
         section(R.string.settings_privacy, "الخصوصية والحماية قفل التطبيق حظر الأرقام المزعجة الصلاحيات");
         row(R.string.settings_privacy, R.string.settings_privacy_desc, R.drawable.ic_block,
@@ -607,6 +609,61 @@ public final class SettingsActivity extends AppCompatActivity {
         card.setOnClickListener(v -> action.run());
         content.addView(card, margin(8));
         addFilter(card, terms + " " + getString(titleRes) + " " + getString(descriptionRes));
+    }
+
+    private void row(String titleValue, String descriptionValue, int iconRes, String terms, Runnable action) {
+        LinearLayout card = card();
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(col(R.color.primary_variant));
+        card.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(12), 0, dp(8), 0);
+        TextView title = txt(titleValue, 15);
+        title.setTypeface(bold());
+        TextView desc = txt(descriptionValue, 12);
+        desc.setTextColor(col(R.color.on_surface_variant));
+        desc.setMaxLines(2);
+        labels.addView(title);
+        labels.addView(desc);
+        card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView arrow = new ImageView(this);
+        arrow.setImageResource(R.drawable.ic_arrow_back);
+        arrow.setColorFilter(col(R.color.on_surface_variant));
+        card.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> action.run());
+        content.addView(card, margin(8));
+        addFilter(card, terms + " " + titleValue + " " + descriptionValue);
+    }
+
+    private void showSwipeActionsSettings() {
+        String[] directions = {"السحب إلى اليمين", "السحب إلى اليسار"};
+        new AlertDialog.Builder(this).setTitle("إجراءات السحب")
+                .setItems(directions, (dialog, which) -> showSwipeActionPicker(which == 0))
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void showSwipeActionPicker(boolean right) {
+        String[] labels = {"إرسال رسالة", "اتصال", "أرشفة المحادثة", "تثبيت المحادثة", "قفل المحادثة", "حذف المحادثة", "تمييز كمقروءة", "تمييز كغير مقروءة", "حظر الرقم", "حذف جهة الاتصال", "بدون إجراء"};
+        String[] keys = {"message", "call", "archive", "pin", "lock", "delete", "read", "unread", "block", "contact_delete", "none"};
+        android.content.SharedPreferences prefs = getSharedPreferences("conversation_swipe_actions", MODE_PRIVATE);
+        String prefKey = right ? "right_action" : "left_action";
+        String fallback = right ? "message" : "call";
+        String current = prefs.getString(prefKey, fallback);
+        int selected = 0;
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(current)) { selected = i; break; }
+        new AlertDialog.Builder(this).setTitle(right ? "اختر إجراء السحب إلى اليمين" : "اختر إجراء السحب إلى اليسار")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    prefs.edit().putString(prefKey, keys[which]).apply();
+                    dialog.dismiss();
+                    Toast.makeText(this, "تم حفظ إجراء السحب", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void showMessageTextSize() {
