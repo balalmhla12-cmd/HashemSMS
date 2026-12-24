@@ -36,6 +36,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private static final ExecutorService MESSAGE_EXECUTOR = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean readMarkInFlight = false;
+    private long latestFailedMessageId = -1L;
     private final AtomicInteger loadGeneration = new AtomicInteger();
     private static final int MESSAGE_PAGE_SIZE = 200;
     private int loadedMessageLimit = MESSAGE_PAGE_SIZE;
@@ -425,6 +426,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 if(c!=null)c.close();
                 if(ids!=null)ids.close();
             }
+            final long latestFailedId=db.latestFailedMessageId(currentAddress);
             ArrayList<ConversationMessage> pageRows=new ArrayList<>();
             for(ConversationMessage message:messageRows){
                 long day=dayStart(message.timestamp);
@@ -460,6 +462,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             runOnUiThread(()->{
                 if(isFinishing()||isDestroyed()||generation!=loadGeneration.get()||messageAdapter==null)return;
                 hasMoreOlderMessages=canLoadOlder;
+                latestFailedMessageId=latestFailedId;
                 final boolean first=firstMessageLoad;
                 firstMessageLoad=false;
                 messageAdapter.submitList(result,()->{
@@ -551,12 +554,12 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             LinearLayout.LayoutParams bubbleLp=new LinearLayout.LayoutParams(-2,-2);bubbleLp.setMargins(8,4,8,2);column.addView(bubble,bubbleLp);
             column.addView(otp,new LinearLayout.LayoutParams(-2,UiResources.dp(ConversationActivity.this,32)));
             LinearLayout actions=new LinearLayout(ConversationActivity.this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);actions.setVisibility(View.GONE);
-            ImageButton copy=messageActionIcon(R.drawable.ic_content_copy,"نسخ"),forward=messageActionIcon(R.drawable.ic_forward,"إعادة توجيه"),reply=messageActionIcon(android.R.drawable.ic_menu_edit,"تعديل"),star=messageActionIcon(R.drawable.ic_translate,"ترجمة"),more=messageActionIcon(R.drawable.ic_more_vert,"خيارات");
+            ImageButton copy=messageActionIcon(R.drawable.ic_content_copy,"نسخ"),forward=messageActionIcon(R.drawable.ic_forward,"إعادة توجيه"),reply=messageActionIcon(android.R.drawable.ic_menu_edit,"تعديل"),star=messageActionIcon(R.drawable.ic_translate,"ترجمة"),retry=messageActionIcon(R.drawable.ic_retry_message,"إعادة الإرسال"),more=messageActionIcon(R.drawable.ic_more_vert,"خيارات");
             int actionSize=UiResources.dp(ConversationActivity.this,40);
-            for(ImageButton button:new ImageButton[]{copy,forward,reply,star,more}){LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(0,actionSize,1f);actionLp.setMargins(UiResources.dp(ConversationActivity.this,2),0,UiResources.dp(ConversationActivity.this,2),0);actions.addView(button,actionLp);}
+            for(ImageButton button:new ImageButton[]{copy,forward,reply,star,retry,more}){LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(0,actionSize,1f);actionLp.setMargins(UiResources.dp(ConversationActivity.this,2),0,UiResources.dp(ConversationActivity.this,2),0);actions.addView(button,actionLp);}
             column.addView(actions,new LinearLayout.LayoutParams(-1,actionSize));
             TextView selector=tv("",18);selector.setGravity(Gravity.CENTER);selector.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selector.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_primary));selector.setVisibility(View.GONE);line.addView(selector,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,28),UiResources.dp(ConversationActivity.this,28)));line.addView(column,new LinearLayout.LayoutParams(-2,-2));
-            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,more,otp,selector);
+            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,retry,more,otp,selector);
         }
         @android.annotation.SuppressLint("RtlHardcoded")
         @Override public void onBindViewHolder(RecyclerView.ViewHolder holder,int position){
@@ -577,6 +580,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(isSelected)bubbleBackground.setStroke(UiResources.dp(ConversationActivity.this,2),UiResources.color(ConversationActivity.this,R.color.primary_variant));
             h.bubble.setBackground(bubbleBackground);
             h.actions.setVisibility(item.id==activeActionMessageId&&actionMode==null?View.VISIBLE:View.GONE);h.actions.setContentDescription("إجراءات الرسالة");LinearLayout.LayoutParams actionsLp=(LinearLayout.LayoutParams)h.actions.getLayoutParams();actionsLp.height=UiResources.dp(ConversationActivity.this,44);h.actions.setLayoutParams(actionsLp);for(int actionIndex=0;actionIndex<h.actions.getChildCount();actionIndex++){View action=h.actions.getChildAt(actionIndex);LinearLayout.LayoutParams actionLp=(LinearLayout.LayoutParams)action.getLayoutParams();actionLp.height=UiResources.dp(ConversationActivity.this,44);action.setLayoutParams(actionLp);action.setScaleX(1f);action.setScaleY(1f);}for(View control:new View[]{h.otp,h.selector}){control.setScaleX(messageTextScale);control.setScaleY(messageTextScale);} 
+            h.retry.setVisibility(outgoing&&item.id==latestFailedMessageId&&isFailed(item.status)?View.VISIBLE:View.GONE);h.retry.setContentDescription("إعادة إرسال آخر رسالة فاشلة");h.retry.setOnClickListener(v->confirmRetryLatestFailed(item));
             h.selector.setGravity(Gravity.CENTER);h.selector.setVisibility(actionMode!=null?View.VISIBLE:View.GONE);h.selector.setText(isSelected?"✓":"");h.selector.setTextColor(UiResources.color(ConversationActivity.this,isSelected?R.color.on_primary:R.color.primary_variant));GradientDrawable selectorBackground=new GradientDrawable();selectorBackground.setShape(GradientDrawable.OVAL);selectorBackground.setColor(UiResources.color(ConversationActivity.this,isSelected?R.color.primary:R.color.surface_variant));selectorBackground.setStroke(UiResources.dp(ConversationActivity.this,1),UiResources.color(ConversationActivity.this,isSelected?R.color.primary:R.color.outline));h.selector.setBackground(selectorBackground);h.selector.setContentDescription(isSelected?"رسالة محددة":"تحديد الرسالة");
             h.selector.setOnClickListener(v->{if(actionMode!=null)toggleSelection(item.id);});
             h.otp.setVisibility(View.GONE);
@@ -595,9 +599,9 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     }
 
     private static final class MessageHolder extends RecyclerView.ViewHolder{
-        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,more;final Button otp;
-        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton more,Button otp,TextView selector){
-            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.more=more;this.otp=otp;this.selector=selector;
+        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,retry,more;final Button otp;
+        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton retry,ImageButton more,Button otp,TextView selector){
+            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.retry=retry;this.more=more;this.otp=otp;this.selector=selector;
         }
     }
     private static final class EmptyHolder extends RecyclerView.ViewHolder{
@@ -1071,6 +1075,29 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private void shareLocation(android.location.Location location){if(location==null){Toast.makeText(this,"تعذّر تحديد موقعك؛ تحقق من تشغيل خدمات الموقع",Toast.LENGTH_LONG).show();return;}String link="https://maps.google.com/?q="+location.getLatitude()+","+location.getLongitude();composer.setText(getString(R.string.current_location_message,link));composer.setSelection(composer.length());Toast.makeText(this,"أُضيف رابط موقعك الحالي إلى الرسالة؛ اضغط إرسال لمشاركته",Toast.LENGTH_LONG).show();}
     private void clearPendingImage(){attachmentPreparationGeneration++;attachmentPreparing=false;if(pendingImageFile!=null&&!pendingImageFile.delete())android.util.Log.w("HashemSMS","Could not remove unsent MMS image");pendingImageFile=null;pendingImageUri=null;pendingAttachmentMime="image/jpeg";if(attachmentPreview!=null)attachmentPreview.setVisibility(View.GONE);if(attachmentPreviewImage!=null)attachmentPreviewImage.setImageDrawable(null);}
     private void sendPendingMms(String caption){if(attachmentPreparing){Toast.makeText(this,"انتظر حتى يكتمل تجهيز المرفق.",Toast.LENGTH_SHORT).show();return;}if(pendingImageFile==null||!pendingImageFile.isFile()){Toast.makeText(this,"المرفق غير متاح؛ أعد اختياره.",Toast.LENGTH_LONG).show();return;}final java.io.File file=pendingImageFile;final String mime=pendingAttachmentMime;final String recipient=address;choosePreferredOrPrompt(new SubscriptionChoiceCallback(){public void onSelected(int subId){pendingImageFile=null;pendingImageUri=null;attachmentPreview.setVisibility(View.GONE);composer.setText("");SmsSending.SEND_EXECUTOR.execute(()->MmsSending.sendAttachment(getApplicationContext(),new Db(getApplicationContext()),recipient,caption,file,mime,subId));}public void onCancelled(){}});}
+    private void confirmRetryLatestFailed(ConversationMessage item){
+        if(item==null||item.id<=0||item.id!=latestFailedMessageId||!"out".equals(item.type)||!isFailed(item.status))return;
+        new AlertDialog.Builder(this).setTitle("إعادة الإرسال؟")
+                .setMessage("هل تريد إعادة إرسال آخر رسالة فاشلة فقط؟")
+                .setNegativeButton("إلغاء",null)
+                .setPositiveButton("إعادة الإرسال",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{
+                    Db workerDb=new Db(getApplicationContext());
+                    long currentLatest=workerDb.latestFailedMessageId(address);
+                    runOnUiThread(()->{
+                        if(isFinishing()||isDestroyed())return;
+                        if(currentLatest!=item.id){
+                            Toast.makeText(this,"تغيّرت الرسالة الفاشلة الأخيرة؛ حدّث المحادثة وحاول مجدداً.",Toast.LENGTH_LONG).show();
+                            loadMessages(false);
+                            return;
+                        }
+                        latestFailedMessageId=-1L;
+                        if(messageAdapter!=null)messageAdapter.notifyItemRangeChanged(0,messageAdapter.getItemCount());
+                        if(item.attachmentPath!=null)retryMms(item);
+                        else dispatchSms(address,item.body,"CONVERSATION",3000,4000,item.id);
+                    });
+                })).show();
+    }
+
     private void retryMms(ConversationMessage item){Cursor cursor=null;try{cursor=db.mmsAttachments(item.id);if(!cursor.moveToFirst())throw new java.io.IOException("المرفق غير موجود");String path=cursor.getString(cursor.getColumnIndexOrThrow("local_path"));String mime=cursor.getString(cursor.getColumnIndexOrThrow("content_type"));java.io.File image=new java.io.File(path);if(!image.isFile())throw new java.io.IOException("ملف المرفق غير موجود");String caption="";int split=item.body.indexOf('\n');if(split>=0)caption=item.body.substring(split+1);final String retryCaption=caption;final String retryMime=mime;choosePreferredOrPrompt(new SubscriptionChoiceCallback(){public void onSelected(int subId){SmsSending.SEND_EXECUTOR.execute(()->MmsSending.retryAttachment(getApplicationContext(),new Db(getApplicationContext()),item.id,address,image,retryMime,subId,retryCaption));}public void onCancelled(){}});}catch(Exception e){Toast.makeText(this,"تعذّرت إعادة المحاولة: "+e.getMessage(),Toast.LENGTH_LONG).show();}finally{if(cursor!=null)cursor.close();}}
     void dispatchSms(String recipient,String body,String tag,int sentBase,int deliveredBase){dispatchSms(recipient,body,tag,sentBase,deliveredBase,0L,()->{});}
     void dispatchSms(String recipient,String body,String tag,int sentBase,int deliveredBase,Runnable onSelected){dispatchSms(recipient,body,tag,sentBase,deliveredBase,0L,onSelected);}
