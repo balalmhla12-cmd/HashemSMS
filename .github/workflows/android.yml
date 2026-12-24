@@ -2,7 +2,7 @@ name: Build HashemSMS APK
 
 on:
   push:
-    branches: [main, phase1-ui]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -187,7 +187,7 @@ jobs:
 
   publish_release:
     name: Publish private test pre-release
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/phase1-ui'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -204,7 +204,7 @@ jobs:
         with:
           tag_name: hashemsms-test-${{ github.run_number }}
           name: HashemSMS test build ${{ github.run_number }}
-          target_commitish: phase1-ui
+          target_commitish: main
           prerelease: true
           draft: false
           files: release-apk/app-debug.apk
