@@ -121,7 +121,7 @@ final class BulkSmsFlow {
                     }
                 }
                 if (loadFailure != null)
-                    Toast.makeText(activity, "تعذّر تحميل جهات الاتصال؛ يمكنك استيراد ملف أو إدخال الأرقام يدويًا.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "تعذّر تحميل جهات الاتصال؛ حاول تحديث القائمة أو تحقق من الإذن.", Toast.LENGTH_LONG).show();
                 android.util.Log.d("HashemSMS", "Bulk contacts loaded in "
                         + (android.os.SystemClock.uptimeMillis() - requestStartedAt) + " ms; count=" + result.size());
             });
@@ -226,38 +226,48 @@ final class BulkSmsFlow {
 
     View buildHeader() {
         FrameLayout header = new FrameLayout(activity);
-        header.setBackground(activity.rounded(UiResources.color(activity, R.color.bulk_header), 0, UiResources.dp(activity, 22)));
+        header.setBackground(activity.rounded(UiResources.color(activity, R.color.bulk_header), 0, UiResources.dp(activity, 18)));
         TextView back = new TextView(activity);
-        back.setText("←"); back.setTextSize(30); back.setTextColor(UiResources.color(activity, R.color.on_surface));
-        back.setGravity(Gravity.CENTER); back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
+        back.setText("←");
+        back.setTextSize(25);
+        back.setTextColor(UiResources.color(activity, R.color.on_surface));
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("رجوع");
+        back.setClickable(true);
+        back.setFocusable(true);
         back.setOnClickListener(v -> {
             if (step == 2) {
-                if (groupNameField != null) groupName = groupNameField.getText().toString().trim();
-                if (campaignNameField != null) campaignName = campaignNameField.getText().toString().trim();
-                step = 1; render();
-            } else { step = 0; activity.bulkUiStep = 0; render(); activity.render(); }
+                if (groupNameField != null) {
+                    groupName = groupNameField.getText().toString().trim();
+                    activity.bulkDraftGroup = groupName;
+                    activity.saveBulkDraft();
+                }
+                if (campaignNameField != null) {
+                    campaignName = campaignNameField.getText().toString().trim();
+                    activity.bulkDraftName = campaignName;
+                    activity.saveBulkDraft();
+                }
+                step = 1;
+                render();
+            } else {
+                step = 0;
+                activity.bulkUiStep = 0;
+                render();
+                activity.render();
+            }
         });
-        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 54), -1, Gravity.START | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
+                UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
-        ImageView group = new ImageView(activity); group.setImageResource(R.drawable.ic_group);
-        group.setColorFilter(UiResources.color(activity, R.color.on_surface));
-        FrameLayout.LayoutParams groupLp = new FrameLayout.LayoutParams(UiResources.dp(activity, 42), UiResources.dp(activity, 42), Gravity.END | Gravity.CENTER_VERTICAL);
-        groupLp.rightMargin = UiResources.dp(activity, 22); header.addView(group, groupLp);
-        LinearLayout center = new LinearLayout(activity); center.setOrientation(LinearLayout.VERTICAL); center.setGravity(Gravity.CENTER);
-        TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 20, true);
-        TextView stage = label("الخطوة " + (step == 1 ? "1" : "2") + " من 4", 13, false);
+        TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 17, true);
         title.setTextColor(UiResources.color(activity, R.color.on_surface));
-        stage.setTextColor(UiResources.color(activity, R.color.on_surface_variant));
-        center.addView(title); center.addView(stage);
-        FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 66), Gravity.TOP);
-        header.addView(center, centerLp);
-        android.widget.ProgressBar progress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(4); progress.setProgress(step == 1 ? 1 : 2);
-        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.primary)));
-        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(UiResources.color(activity, R.color.bulk_progress_track)));
-        FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(-1, UiResources.dp(activity, 4), Gravity.BOTTOM);
-        progressLp.setMargins(UiResources.dp(activity, 72), 0, UiResources.dp(activity, 72), UiResources.dp(activity, 12));
-        header.addView(progress, progressLp);
+        title.setGravity(Gravity.CENTER);
+        title.setSingleLine(true);
+        FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(
+                -1, -1, Gravity.CENTER);
+        titleLp.leftMargin = UiResources.dp(activity, 48);
+        titleLp.rightMargin = UiResources.dp(activity, 48);
+        header.addView(title, titleLp);
         return header;
     }
 
@@ -272,25 +282,6 @@ final class BulkSmsFlow {
         searchLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
         flowRoot.addView(query, searchLp);
 
-        LinearLayout secondaryActions = new LinearLayout(activity);
-        secondaryActions.setOrientation(LinearLayout.HORIZONTAL);
-        secondaryActions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        secondaryActions.setGravity(Gravity.CENTER_VERTICAL);
-        Button importButton = activity.button("استيراد ملف نصي أو CSV");
-        importButton.setTextSize(12); importButton.setMinHeight(UiResources.dp(activity, 38));
-        importButton.setPadding(UiResources.dp(activity, 6), 0, UiResources.dp(activity, 6), 0);
-        importButton.setOnClickListener(v -> activity.importFile());
-        Button manualButton = activity.button("إدخال الأرقام يدويًا");
-        manualButton.setTextSize(12); manualButton.setMinHeight(UiResources.dp(activity, 38));
-        manualButton.setPadding(UiResources.dp(activity, 6), 0, UiResources.dp(activity, 6), 0);
-        manualButton.setOnClickListener(v -> showManualEntryDialog());
-        LinearLayout.LayoutParams secondaryLp = new LinearLayout.LayoutParams(0, UiResources.dp(activity, 40), 1);
-        secondaryLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 4), UiResources.dp(activity, 6));
-        secondaryActions.addView(importButton, secondaryLp);
-        LinearLayout.LayoutParams manualLp = new LinearLayout.LayoutParams(0, UiResources.dp(activity, 40), 1);
-        manualLp.setMargins(UiResources.dp(activity, 4), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
-        secondaryActions.addView(manualButton, manualLp);
-        flowRoot.addView(secondaryActions);
 
         selectedPanel = new FrameLayout(activity); selectedPanel.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
@@ -367,7 +358,7 @@ final class BulkSmsFlow {
                 if (child != null) { int pos = recycler.getChildAdapterPosition(child); if (pos != RecyclerView.NO_POSITION && pos != lastDragPosition) { lastDragPosition = pos; applySelectionAt(pos, dragSelectValue); } }
             }
         } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-            dragging = false; lastDragPosition = RecyclerView.NO_POSITION;
+            dragging = false; selectionMode = false; lastDragPosition = RecyclerView.NO_POSITION;
         }
         return false;
     }
