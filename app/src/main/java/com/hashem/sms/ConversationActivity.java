@@ -244,7 +244,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         LinearLayout top=new LinearLayout(this);conversationTopBar=top;top.setGravity(Gravity.CENTER_VERTICAL);top.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);top.setPadding(UiResources.dp(this,8),UiResources.dp(this,3),UiResources.dp(this,8),UiResources.dp(this,3));top.setMinimumHeight(UiResources.dp(this,56));top.setBackgroundColor(UiResources.color(this,R.color.primary));
         ImageButton more=iconActionButton(R.drawable.ic_more_vert,"الخيارات",true);more.setOnClickListener(v->conversationMenu(v));top.addView(more,new LinearLayout.LayoutParams(UiResources.dp(this,44),UiResources.dp(this,48)));
         LinearLayout identity=new LinearLayout(this);identity.setOrientation(LinearLayout.VERTICAL);identity.setGravity(Gravity.CENTER);identity.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        selectionTitle=tv(address,20);selectionTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selectionTitle.setGravity(Gravity.CENTER);selectionTitle.setSingleLine(true);selectionTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);selectionTitle.setTextColor(UiResources.color(this,R.color.on_primary));selectionTitle.setPadding(UiResources.dp(this,4),0,UiResources.dp(this,4),0);
+        selectionTitle=tv(address,20);selectionTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selectionTitle.setGravity(Gravity.CENTER);selectionTitle.setSingleLine(true);selectionTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);selectionTitle.setTextColor(UiResources.color(this,R.color.on_primary));selectionTitle.setPadding(UiResources.dp(this,4),0,UiResources.dp(this,4),0);selectionTitle.setOnClickListener(v->ConversationContactActions.show(this,address,conversationTitle()));
         TextView subtitle=tv("SMS · رسائل نصية",13);subtitle.setGravity(Gravity.CENTER);subtitle.setTextColor(UiResources.color(this,R.color.on_primary));subtitle.setPadding(0,0,0,0);
         identity.addView(selectionTitle);identity.addView(subtitle);top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
         ImageButton call=iconActionButton(android.R.drawable.ic_menu_call,"اتصال",true);call.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",address,null)));}catch(Exception e){Toast.makeText(this,"تعذّر فتح الاتصال",Toast.LENGTH_SHORT).show();}});top.addView(call,new LinearLayout.LayoutParams(UiResources.dp(this,48),UiResources.dp(this,48)));
@@ -384,6 +384,9 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     }
 
     @android.annotation.SuppressLint("MissingPermission")
+    void switchConversationSimFromSheet(){switchToNextSim();}
+    String currentConversationSimLabel(){return simSelectorButton==null?"الشريحة الافتراضية":simSelectorButton.getText().toString();}
+
     private void switchToNextSim(){
         if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){openSimPicker();return;}
         try{
@@ -446,7 +449,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(normalized.contains("yemenmobile")||normalized.contains("يمنموبايل"))return "يمن موبايل";
         if(normalized.equals("you")||normalized.contains("youtel"))return "يو";
         if(value.isEmpty()||normalized.matches("sim[0-9]*"))return "الشريحة "+(slot+1);
-        return value;
+        if(value.codePoints().anyMatch(cp->cp>=0x0600&&cp<=0x06FF))return value;
+        return "الشريحة "+(slot+1);
     }
 
     private void updateConversationJumpButton(){
