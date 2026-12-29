@@ -78,7 +78,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
   tabOrderLockButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
   tabOrderLockButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);
   tabOrderLockButton.setColorFilter(UiResources.color(this,R.color.on_surface));
-  tabOrderLockButton.setOnClickListener(v->{tabOrderLocked=!tabOrderLocked;getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().putBoolean("locked",tabOrderLocked).apply();updateTabOrderLockButton();});
+  tabOrderLockButton.setOnClickListener(v->{tabOrderLocked=!tabOrderLocked;getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().putBoolean("locked",tabOrderLocked).apply();updateTabOrderLockButton();updateFilterTabs();});
   tabOrderResetButton=new ImageButton(this);
   tabOrderResetButton.setImageResource(android.R.drawable.ic_menu_revert);
   tabOrderResetButton.setContentDescription("إعادة الوضع الافتراضي");
