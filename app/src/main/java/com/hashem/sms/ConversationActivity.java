@@ -352,7 +352,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         simSelectorButton.setSingleLine(true);
         simSelectorButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_sim_card,0,0,0);
         simSelectorButton.setCompoundDrawablePadding(UiResources.dp(this,5));
-        simSelectorButton.setOnClickListener(v->openSimPicker());
+        simSelectorButton.setOnClickListener(v->switchToNextSim());
+        simSelectorButton.setOnLongClickListener(v->{openSimPicker();return true;});
         container.addView(simSelectorButton,new LinearLayout.LayoutParams(-1,UiResources.dp(this,32)));
         ImageButton send=iconActionButton(R.drawable.ic_send,"إرسال الرسالة",true);
         send.setOnClickListener(v->send());
@@ -371,13 +372,44 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         }),true);
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
+    private void switchToNextSim(){
+        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){openSimPicker();return;}
+        try{
+            java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
+            if(active==null||active.isEmpty()){Toast.makeText(this,"لا توجد شريحة نشطة",Toast.LENGTH_SHORT).show();return;}
+            if(active.size()==1){saveConversationSim(active.get(0).getSubscriptionId());return;}
+            android.content.SharedPreferences prefs=getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE);
+            int current=SimPreferenceKey.readSubscriptionId(prefs,address,-2);
+            if(current==-2){
+                DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
+                if(deviceDefault.state==DefaultSimPreferenceStore.State.AVAILABLE)current=deviceDefault.subscriptionId;
+            }
+            int currentIndex=-1;
+            for(int i=0;i<active.size();i++)if(active.get(i).getSubscriptionId()==current){currentIndex=i;break;}
+            saveConversationSim(active.get((currentIndex+1)%active.size()).getSubscriptionId());
+        }catch(RuntimeException e){
+            android.util.Log.w("HashemSMS","Unable to switch active SIM",e);
+            Toast.makeText(this,"تعذّر تغيير شريحة الإرسال",Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveConversationSim(int subscriptionId){
+        getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE).edit()
+                .putInt(SimPreferenceKey.forAddress(address),subscriptionId).apply();
+        refreshSimSelectorLabel();
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
     private void refreshSimSelectorLabel(){
         if(simSelectorButton==null)return;
+        simSelectorButton.setContentDescription(getString(R.string.settings_sim));
+        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){
+            simSelectorButton.setText(R.string.conversation_sim_label);return;
+        }
         android.content.SharedPreferences prefs=getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE);
-        String key=SimPreferenceKey.forAddress(address);
-        int saved;
-        if(prefs.contains(key))saved=prefs.getInt(key,-2);
-        else{
+        int saved=SimPreferenceKey.readSubscriptionId(prefs,address,-2);
+        if(saved==-2){
             DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
             if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setText(R.string.conversation_sim_default);return;}
             if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setText(R.string.conversation_sim_label);return;}
@@ -385,13 +417,15 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         }
         if(saved==-1){simSelectorButton.setText(R.string.conversation_sim_default);return;}
         if(saved<0){simSelectorButton.setText(R.string.conversation_sim_unknown);return;}
-        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){simSelectorButton.setText(R.string.conversation_sim_label);return;}
         try{
             java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
-            if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){simSelectorButton.setText(String.valueOf(info.getSimSlotIndex()+1));return;}
+            if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){
+                CharSequence display=info.getDisplayName();
+                simSelectorButton.setText(localizedSimLabel(display==null?"":display.toString(),info.getSimSlotIndex()));
+                return;
+            }
             simSelectorButton.setText(R.string.conversation_sim_unknown);
         }catch(RuntimeException e){simSelectorButton.setText(R.string.conversation_sim_label);}
-        simSelectorButton.setContentDescription(getString(R.string.settings_sim));
     }
 
     private String localizedSimLabel(String raw,int slot){
