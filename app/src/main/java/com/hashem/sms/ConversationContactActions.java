@@ -9,7 +9,6 @@ import android.database.Cursor;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.os.Build;
 import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -132,7 +131,7 @@ final class ConversationContactActions {
         TextView number = text(address, 14, false);
         number.setTextColor(color(R.color.on_surface_variant));
         number.setTextDirection(View.TEXT_DIRECTION_LTR);
-        number.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        number.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         identity.addView(number);
         header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
 
@@ -343,15 +342,9 @@ final class ConversationContactActions {
     private void openNotificationSettings() {
         close();
         try {
-            Intent intent;
-            if (Build.VERSION.SDK_INT >= 26) {
-                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName())
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID);
-            } else {
-                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", activity.getPackageName(), null));
-            }
+            Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID);
             activity.startActivity(intent);
         } catch (Exception error) {
             try {
