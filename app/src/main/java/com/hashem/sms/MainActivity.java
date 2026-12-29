@@ -176,7 +176,10 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
     if(event.getAction()==android.view.MotionEvent.ACTION_DOWN){closeTabTouch[0]=event.getX()<=UiResources.dp(MainActivity.this,22);return false;}
     if(event.getAction()==android.view.MotionEvent.ACTION_UP&&closeTabTouch[0]){
      closeTabTouch[0]=false;
-     java.util.HashSet<String> hiddenKeys=loadHiddenTabKeys();hiddenKeys.add(key);saveHiddenTabKeys(hiddenKeys);rebuildFilterTabs();updateFilterTabs();return true;
+     if(event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout()){
+      java.util.HashSet<String> hiddenKeys=loadHiddenTabKeys();hiddenKeys.add(key);saveHiddenTabKeys(hiddenKeys);rebuildFilterTabs();updateFilterTabs();return true;
+     }
+     return false;
     }
     if(event.getAction()==android.view.MotionEvent.ACTION_CANCEL)closeTabTouch[0]=false;
     return false;
