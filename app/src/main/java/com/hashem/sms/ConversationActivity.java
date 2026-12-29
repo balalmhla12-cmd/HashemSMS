@@ -449,8 +449,10 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         }
         conversationJumpButton.setRotation(conversationJumpDirection>0?0f:180f);
         conversationJumpButton.setContentDescription(conversationJumpDirection>0?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
-        if(conversationScrollInProgress&&!continuousJumpActive&&!mainHandler.hasCallbacks(showConversationJumpButton))
+        if(conversationScrollInProgress&&!continuousJumpActive){
+            mainHandler.removeCallbacks(showConversationJumpButton);
             mainHandler.postDelayed(showConversationJumpButton,220L);
+        }
     }
 
     private void jumpToConversationEdge(){
