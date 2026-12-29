@@ -687,7 +687,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         @Override public RecyclerView.ViewHolder onCreateViewHolder(android.view.ViewGroup parent,int viewType){
             if(viewType==TYPE_EMPTY){TextView empty=tv("ابدأ المحادثة",16);empty.setGravity(Gravity.CENTER);empty.setCompoundDrawablesWithIntrinsicBounds(0,android.R.drawable.ic_dialog_email,0,0);empty.setCompoundDrawablePadding(UiResources.dp(ConversationActivity.this,12));return new EmptyHolder(empty);}
             if(viewType==TYPE_DATE){TextView date=tv("",12);date.setGravity(Gravity.CENTER);date.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_surface_variant));date.setPadding(0,UiResources.dp(ConversationActivity.this,10),0,UiResources.dp(ConversationActivity.this,8));return new DateHolder(date);}
-            LinearLayout line=new LinearLayout(ConversationActivity.this);line.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setClipChildren(false);line.setClipToPadding(false);line.setPadding(UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,3),UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,3));
+            LinearLayout line=new LinearLayout(ConversationActivity.this);line.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));line.setOrientation(LinearLayout.HORIZONTAL);line.setGravity(Gravity.CENTER_VERTICAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setClipChildren(false);line.setClipToPadding(false);line.setPadding(UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,3),UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,3));
             LinearLayout column=new LinearLayout(ConversationActivity.this);column.setOrientation(LinearLayout.VERTICAL);column.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             LinearLayout bubble=new LinearLayout(ConversationActivity.this);bubble.setOrientation(LinearLayout.VERTICAL);bubble.setPadding(16,8,16,8);
             ImageView media=new ImageView(ConversationActivity.this);media.setAdjustViewBounds(true);media.setMaxWidth(UiResources.dp(ConversationActivity.this,240));media.setMaxHeight(UiResources.dp(ConversationActivity.this,240));media.setScaleType(ImageView.ScaleType.CENTER_CROP);media.setVisibility(View.GONE);bubble.addView(media,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,220),UiResources.dp(ConversationActivity.this,180)));
@@ -699,8 +699,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             int actionSize=UiResources.dp(ConversationActivity.this,messageActionSizeDp());
             for(ImageButton button:new ImageButton[]{copy,forward,reply,star,retry,more}){LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(actionSize,actionSize);actionLp.setMargins(UiResources.dp(ConversationActivity.this,1),0,UiResources.dp(ConversationActivity.this,1),0);actions.addView(button,actionLp);}
             column.addView(actions,new LinearLayout.LayoutParams(-2,actionSize));
-            TextView selector=tv("",18);selector.setGravity(Gravity.CENTER);selector.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selector.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_primary));selector.setVisibility(View.GONE);line.addView(selector,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,28),UiResources.dp(ConversationActivity.this,28)));line.addView(column,new LinearLayout.LayoutParams(-2,-2));
-            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,retry,more,selector);
+            TextView selector=tv("",18);selector.setGravity(Gravity.CENTER);selector.setTypeface(Typeface.DEFAULT,Typeface.BOLD);selector.setTextColor(UiResources.color(ConversationActivity.this,R.color.on_primary));selector.setVisibility(View.GONE);line.addView(selector,new LinearLayout.LayoutParams(UiResources.dp(ConversationActivity.this,28),UiResources.dp(ConversationActivity.this,28)));View selectorSpacer=new View(ConversationActivity.this);line.addView(selectorSpacer,new LinearLayout.LayoutParams(0,1,1f));line.addView(column,new LinearLayout.LayoutParams(-2,-2));
+            return new MessageHolder(line,column,bubble,media,body,meta,actions,copy,forward,reply,star,retry,more,selector,selectorSpacer);
         }
         @android.annotation.SuppressLint("RtlHardcoded")
         @Override public void onBindViewHolder(RecyclerView.ViewHolder holder,int position){
@@ -708,7 +708,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(holder instanceof EmptyHolder){((EmptyHolder)holder).text.setText(item.emptyText);return;}
             if(holder instanceof DateHolder){((DateHolder)holder).text.setText(dateLabel(item.timestamp));return;}
             MessageHolder h=(MessageHolder)holder;boolean outgoing="out".equals(item.type);
-            h.line.setGravity((outgoing?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);h.column.setGravity(outgoing?Gravity.RIGHT:Gravity.LEFT);
+            h.line.setGravity(Gravity.CENTER_VERTICAL);h.column.setGravity(outgoing?Gravity.RIGHT:Gravity.LEFT);h.selectorSpacer.setVisibility(outgoing?View.VISIBLE:View.GONE);
             String visibleBody=translatedMessageVisible.contains(item.id)?translatedMessageCache.get(item.id):item.body;
             if(visibleBody==null)visibleBody=item.body;
             h.body.setText(visibleBody);h.body.setTextSize(17f*messageTextScale);h.meta.setTextSize(11f*messageTextScale);h.body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);boolean bodyRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(visibleBody,0,visibleBody.length());h.body.setGravity(bodyRtl?Gravity.RIGHT:Gravity.LEFT);h.meta.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);h.meta.setTextIsSelectable(false);if(item.attachmentPath!=null){android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inSampleSize=4;android.graphics.Bitmap thumbnail=android.graphics.BitmapFactory.decodeFile(item.attachmentPath,options);if(thumbnail!=null){h.media.setImageBitmap(thumbnail);h.media.setVisibility(View.VISIBLE);}else h.media.setVisibility(View.GONE);}else h.media.setVisibility(View.GONE);
@@ -737,9 +737,9 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     }
 
     private static final class MessageHolder extends RecyclerView.ViewHolder{
-        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,retry,more;
-        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton retry,ImageButton more,TextView selector){
-            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.retry=retry;this.more=more;this.selector=selector;
+        final LinearLayout line,column,bubble,actions;final ImageView media;final TextView body,meta,selector;final ImageButton copy,forward,reply,star,retry,more;final View selectorSpacer;
+        MessageHolder(LinearLayout line,LinearLayout column,LinearLayout bubble,ImageView media,TextView body,TextView meta,LinearLayout actions,ImageButton copy,ImageButton forward,ImageButton reply,ImageButton star,ImageButton retry,ImageButton more,TextView selector,View selectorSpacer){
+            super(line);this.line=line;this.column=column;this.bubble=bubble;this.media=media;this.body=body;this.meta=meta;this.actions=actions;this.copy=copy;this.forward=forward;this.reply=reply;this.star=star;this.retry=retry;this.more=more;this.selector=selector;this.selectorSpacer=selectorSpacer;
         }
     }
     private static final class EmptyHolder extends RecyclerView.ViewHolder{
@@ -1008,7 +1008,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(actionMode==null){selected.clear();actionMode=startActionMode(new SelectionCallback());}
         if(selected.contains(id))selected.remove(id);else selected.add(id);
         if(selected.isEmpty()){if(actionMode!=null)actionMode.finish();return;}
-        if(actionMode!=null)actionMode.setTitle(getString(R.string.compose_selected_count,selected.size()));selectionTitle.setText(getString(R.string.compose_selected_count,selected.size()));updateContactAvatar();
+        if(actionMode!=null)actionMode.setTitle(getString(R.string.compose_selected_count,selected.size()));if(conversationTopBar!=null)conversationTopBar.setVisibility(View.GONE);selectionTitle.setText(getString(R.string.compose_selected_count,selected.size()));updateContactAvatar();
         if(messageAdapter!=null)messageAdapter.notifyItemRangeChanged(0,messageAdapter.getItemCount());
         if(actionMode!=null)actionMode.invalidate();
     }
@@ -1025,6 +1025,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 if(isFinishing()||isDestroyed())return;
                 selected.clear();selected.addAll(ids);
                 if(startMode&&actionMode==null)actionMode=startActionMode(new SelectionCallback());
+                if(conversationTopBar!=null&&actionMode!=null)conversationTopBar.setVisibility(View.GONE);
                 if(selectionTitle!=null)selectionTitle.setText(getString(R.string.compose_selected_count,selected.size()));
                 if(mode!=null)mode.setTitle(selected.size()+" محددة");else if(actionMode!=null)actionMode.setTitle(selected.size()+" محددة");
                 updateContactAvatar();
