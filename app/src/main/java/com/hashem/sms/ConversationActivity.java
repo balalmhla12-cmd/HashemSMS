@@ -39,7 +39,8 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private long latestFailedMessageId = -1L;
     private FrameLayout messagesFrame;
     private View conversationTopBar;
-    private ImageButton conversationJumpButton;
+    private TextView conversationJumpButton;
+    private int pendingNewIncomingCount=0;
     private boolean jumpToOldestRequested=false;
     private boolean continuousJumpActive=false;
     private boolean conversationScrollInProgress=false;
@@ -49,7 +50,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             conversationJumpButton.setVisibility(View.VISIBLE);
     };
     private int conversationJumpDirection=1;
-    private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive)conversationJumpButton.setVisibility(View.GONE);};
+    private final Runnable hideConversationJumpButton=()->{if(conversationJumpButton!=null&&!continuousJumpActive&&pendingNewIncomingCount==0)conversationJumpButton.setVisibility(View.GONE);};
     private int continuousJumpDirection=1;
     private final Runnable continuousJumpTask=new Runnable(){@Override public void run(){if(!continuousJumpActive||messages==null)return;if((continuousJumpDirection>0&&!messages.canScrollVertically(1))||(continuousJumpDirection<0&&!messages.canScrollVertically(-1))){stopContinuousJump();return;}messages.scrollBy(0,continuousJumpDirection*UiResources.dp(ConversationActivity.this,12));mainHandler.postDelayed(this,16L);}};
     private final AtomicInteger loadGeneration = new AtomicInteger();
@@ -278,14 +279,20 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         
         messagesFrame=new FrameLayout(this);
         messagesFrame.addView(messages,new FrameLayout.LayoutParams(-1,-1));
-        conversationJumpButton=new ImageButton(this);
-        conversationJumpButton.setImageResource(R.drawable.ic_conversation_jump);
-        conversationJumpButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        conversationJumpButton.setPadding(UiResources.dp(this,9),UiResources.dp(this,9),UiResources.dp(this,9),UiResources.dp(this,9));
+        conversationJumpButton=new TextView(this);
+        conversationJumpButton.setGravity(Gravity.CENTER);
+        conversationJumpButton.setSingleLine(true);
+        conversationJumpButton.setTextSize(13);
+        conversationJumpButton.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        conversationJumpButton.setTextColor(UiResources.color(this,R.color.on_surface));
+        conversationJumpButton.setPadding(UiResources.dp(this,10),0,UiResources.dp(this,10),0);
+        conversationJumpButton.setMinWidth(UiResources.dp(this,40));
         conversationJumpButton.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.card_stroke),40));
-        conversationJumpButton.setColorFilter(UiResources.color(this,R.color.primary_variant));
+        android.graphics.drawable.Drawable jumpIcon=ContextCompat.getDrawable(this,R.drawable.ic_conversation_jump);
+        if(jumpIcon!=null){jumpIcon=jumpIcon.mutate();jumpIcon.setTint(UiResources.color(this,R.color.primary_variant));conversationJumpButton.setCompoundDrawablesWithIntrinsicBounds(jumpIcon,null,null,null);}
+        conversationJumpButton.setCompoundDrawablePadding(UiResources.dp(this,7));
         conversationJumpButton.setContentDescription("الانتقال إلى آخر الرسائل أو أولها");
-        FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,40),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(-2,UiResources.dp(this,40),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         jumpLp.setMargins(0,0,0,UiResources.dp(this,10));
         messagesFrame.addView(conversationJumpButton,jumpLp);
         android.view.GestureDetector jumpGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
@@ -320,11 +327,15 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 }else{
                     mainHandler.removeCallbacks(showConversationJumpButton);
                     mainHandler.removeCallbacks(hideConversationJumpButton);
-                    if(!continuousJumpActive&&conversationJumpButton!=null)conversationJumpButton.setVisibility(View.GONE);
+                    if(!continuousJumpActive&&conversationJumpButton!=null){
+                        if(pendingNewIncomingCount>0){updateNewMessagePill();conversationJumpButton.setVisibility(View.VISIBLE);}
+                        else conversationJumpButton.setVisibility(View.GONE);
+                    }
                 }
             }
             @Override public void onScrolled(RecyclerView recyclerView,int dx,int dy){
                 if(dy>0)conversationJumpDirection=1;else if(dy<0)conversationJumpDirection=-1;
+                if(pendingNewIncomingCount>0&&!recyclerView.canScrollVertically(1))clearPendingNewMessages();
                 updateConversationJumpButton();
             }
         });
@@ -442,9 +453,18 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(conversationJumpButton==null||messages==null)return;
         boolean canUp=messages.canScrollVertically(-1),canDown=messages.canScrollVertically(1);
         if(!canUp&&!canDown){
+            pendingNewIncomingCount=0;
+            updateNewMessagePill();
             mainHandler.removeCallbacks(showConversationJumpButton);
             mainHandler.removeCallbacks(hideConversationJumpButton);
             conversationJumpButton.setVisibility(View.GONE);
+            return;
+        }
+        updateNewMessagePill();
+        if(pendingNewIncomingCount>0){
+            conversationJumpButton.setRotation(0f);
+            conversationJumpButton.setVisibility(View.VISIBLE);
+            mainHandler.removeCallbacks(hideConversationJumpButton);
             return;
         }
         conversationJumpButton.setRotation(conversationJumpDirection>0?0f:180f);
@@ -455,8 +475,34 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         }
     }
 
+    private void updateNewMessagePill(){
+        if(conversationJumpButton==null)return;
+        if(pendingNewIncomingCount>0){
+            String label=pendingNewIncomingCount==1?"رسالة جديدة واحدة (1)"
+                    :pendingNewIncomingCount==2?"رسالتان جديدتان (2)"
+                    :"رسائل جديدة ("+pendingNewIncomingCount+")";
+            conversationJumpButton.setText(label);
+            conversationJumpButton.setContentDescription("الانتقال إلى "+pendingNewIncomingCount+" من الرسائل الجديدة");
+        }else{
+            conversationJumpButton.setText("");
+            conversationJumpButton.setContentDescription(conversationJumpDirection>0?"الانتقال إلى آخر الرسائل":"الانتقال إلى أول رسالة");
+        }
+    }
+
+    private void clearPendingNewMessages(){
+        if(pendingNewIncomingCount==0)return;
+        pendingNewIncomingCount=0;
+        updateNewMessagePill();
+        updateConversationJumpButton();
+    }
+
     private void jumpToConversationEdge(){
         if(messages==null||messageAdapter==null)return;
+        if(pendingNewIncomingCount>0){
+            int last=messageAdapter.getItemCount()-1;
+            if(last>=0)messages.smoothScrollToPosition(last);
+            return;
+        }
         if(conversationJumpDirection>0){
             int last=messageAdapter.getItemCount()-1;
             if(last>=0)messages.smoothScrollToPosition(last);
@@ -474,6 +520,11 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     private void jumpToConversationBoundary(){
         if(messages==null||messageAdapter==null)return;
+        if(pendingNewIncomingCount>0){
+            int last=messageAdapter.getItemCount()-1;
+            if(last>=0)messages.smoothScrollToPosition(last);
+            return;
+        }
         if(conversationJumpDirection>0){
             int last=messageAdapter.getItemCount()-1;
             if(last>=0)messages.smoothScrollToPosition(last);
@@ -496,7 +547,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     private void startContinuousJump(){
         if(messages==null)return;
-        continuousJumpDirection=conversationJumpDirection;
+        continuousJumpDirection=pendingNewIncomingCount>0?1:conversationJumpDirection;
         continuousJumpActive=true;
         mainHandler.removeCallbacks(hideConversationJumpButton);
         if(conversationJumpButton!=null)conversationJumpButton.setVisibility(View.VISIBLE);
@@ -529,6 +580,11 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         final boolean searching=!query.isEmpty();
         final int requestedLimit=Math.max(MESSAGE_PAGE_SIZE,loadedMessageLimit);
         final boolean prependOlder=loadingOlderPage;
+        final HashSet<Long> displayedMessageIds=new HashSet<>();
+        if(!initialLoad&&!prependOlder&&messageAdapter!=null){
+            for(ConversationMessage item:messageAdapter.getCurrentList())
+                if(item!=null&&item.id>0)displayedMessageIds.add(item.id);
+        }
         final ArrayList<ConversationMessage> existingRows=prependOlder
                 ?new ArrayList<>(messageAdapter.getCurrentList()):new ArrayList<>();
         long beforeTimestamp=Long.MAX_VALUE;
@@ -601,6 +657,13 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 if(ids!=null)ids.close();
             }
             final long latestFailedId=db.latestFailedMessageId(currentAddress);
+            int newlyArrivedIncoming=0;
+            if(!initialLoad&&!prependOlder&&!searching&&!wasAtBottom){
+                for(ConversationMessage item:messageRows)
+                    if(item!=null&&item.id>0&&"in".equalsIgnoreCase(item.type)
+                            &&!displayedMessageIds.contains(item.id))newlyArrivedIncoming++;
+            }
+            final int newIncomingCount=newlyArrivedIncoming;
             ArrayList<ConversationMessage> pageRows=new ArrayList<>();
             for(ConversationMessage message:messageRows){
                 long day=dayStart(message.timestamp);
@@ -662,6 +725,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                         }
                     }
                     loadingOlderPage=false;
+                    if(newIncomingCount>0)pendingNewIncomingCount+=newIncomingCount;
                     updateConversationJumpButton();
                     if(jumpToOldestRequested){
                         if(hasMoreOlderMessages)mainHandler.post(this::loadOlderMessages);
