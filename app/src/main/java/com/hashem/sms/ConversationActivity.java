@@ -1099,7 +1099,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(star==null)return;
         boolean removeStar=isFirstSelectedMessageStarred();
         star.setTitle(removeStar?"حذف النجمة":"تمييز بنجمة");
-        star.setIcon(removeStar?R.drawable.ic_star_filled:R.drawable.ic_star);
+        star.setIcon(R.drawable.ic_star);
     }
 
     class SelectionCallback implements ActionMode.Callback{
