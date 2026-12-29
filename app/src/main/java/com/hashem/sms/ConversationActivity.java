@@ -316,7 +316,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             @Override public void onScrollStateChanged(RecyclerView recyclerView,int newState){
                 conversationScrollInProgress=newState!=RecyclerView.SCROLL_STATE_IDLE;
                 if(conversationScrollInProgress){
-                    if(!continuousJumpActive&&!mainHandler.hasCallbacks(showConversationJumpButton))mainHandler.postDelayed(showConversationJumpButton,220L);
+                    if(!continuousJumpActive){mainHandler.removeCallbacks(showConversationJumpButton);mainHandler.postDelayed(showConversationJumpButton,220L);}
                 }else{
                     mainHandler.removeCallbacks(showConversationJumpButton);
                     mainHandler.removeCallbacks(hideConversationJumpButton);
@@ -1029,9 +1029,10 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     void showMessageMenu(View anchor,ConversationMessage item){
         PopupMenu menu=new PopupMenu(this,anchor);menu.setForceShowIcon(true);
-        menu.getMenu().add("تمييز بنجمة").setIcon(R.drawable.ic_star);if("out".equals(item.type)&&(isFailed(item.status)||"scheduled".equalsIgnoreCase(item.status)))menu.getMenu().add("تعديل").setIcon(android.R.drawable.ic_menu_edit);menu.getMenu().add("حذف").setIcon(R.drawable.ic_delete);menu.getMenu().add("تفاصيل الرسالة").setIcon(R.drawable.ic_more_vert);
+        String starAction=item.star==1?"حذف النجمة":"تمييز بنجمة";
+        menu.getMenu().add(starAction).setIcon(item.star==1?R.drawable.ic_star_filled:R.drawable.ic_star);if("out".equals(item.type)&&(isFailed(item.status)||"scheduled".equalsIgnoreCase(item.status)))menu.getMenu().add("تعديل").setIcon(android.R.drawable.ic_menu_edit);menu.getMenu().add("حذف").setIcon(R.drawable.ic_delete);menu.getMenu().add("تفاصيل الرسالة").setIcon(R.drawable.ic_more_vert);
         menu.setOnMenuItemClickListener(choice->{
-            if("تمييز بنجمة".contentEquals(choice.getTitle())){MESSAGE_EXECUTOR.execute(()->{db.starMessages(new ArrayList<>(Collections.singletonList(item.id)));mainHandler.post(()->loadMessages(false));});return true;}if("تعديل".contentEquals(choice.getTitle())){editMessage(item);return true;}if("تفاصيل الرسالة".contentEquals(choice.getTitle())){
+            if(starAction.contentEquals(choice.getTitle())){MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(new ArrayList<>(Collections.singletonList(item.id)),item.star!=1);mainHandler.post(()->loadMessages(false));});return true;}if("تعديل".contentEquals(choice.getTitle())){editMessage(item);return true;}if("تفاصيل الرسالة".contentEquals(choice.getTitle())){
                 String direction="out".equals(item.type)?"صادرة":"واردة",status=displayStatus(item.status);if(status.isEmpty())status="غير معروفة";
                 new AlertDialog.Builder(this).setTitle("تفاصيل الرسالة").setMessage(direction+"\n"+status+"\n\n"+item.body).setPositiveButton("إغلاق",null).show();
             }else new AlertDialog.Builder(this).setTitle("حذف الرسالة؟").setMessage("هل تريد حذف هذه الرسالة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(dialog,which)->{
@@ -1083,6 +1084,22 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         });
     }
 
+    private boolean isFirstSelectedMessageStarred(){
+        if(selected.isEmpty()||messageAdapter==null)return false;
+        long firstId=selected.get(0);
+        for(ConversationMessage message:messageAdapter.getCurrentList())
+            if(message!=null&&message.id==firstId)return message.star==1;
+        return false;
+    }
+
+    private void updateSelectionStarAction(Menu menu){
+        MenuItem star=menu.findItem(3);
+        if(star==null)return;
+        boolean removeStar=isFirstSelectedMessageStarred();
+        star.setTitle(removeStar?"حذف النجمة":"تمييز بنجمة");
+        star.setIcon(removeStar?R.drawable.ic_star_filled:R.drawable.ic_star);
+    }
+
     class SelectionCallback implements ActionMode.Callback{
         public boolean onCreateActionMode(ActionMode mode,Menu menu){
             if(conversationTopBar!=null)conversationTopBar.setVisibility(View.GONE);
@@ -1093,18 +1110,23 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             MenuItem forward=menu.add(0,2,3,"إعادة توجيه");forward.setIcon(R.drawable.ic_forward);forward.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
             MenuItem star=menu.add(0,3,4,"تمييز بنجمة");star.setIcon(R.drawable.ic_star);star.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
             MenuItem delete=menu.add(0,4,5,"حذف");delete.setIcon(R.drawable.ic_delete);delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            updateSelectionStarAction(menu);
             return true;
         }
-        public boolean onPrepareActionMode(ActionMode mode,Menu menu){return true;}
+        public boolean onPrepareActionMode(ActionMode mode,Menu menu){updateSelectionStarAction(menu);return true;}
         public boolean onActionItemClicked(ActionMode mode,MenuItem item){
             int id=item.getItemId();
             if(id==6){mode.finish();return true;}
-            if(id==5){selectAllMessages(false,mode);mode.setTitle(selected.size()+" محددة");return true;}
+            if(id==5){selectAllMessages(false,mode);mode.setTitle(selected.size()+" محددة");mode.invalidate();return true;}
             if(id==1){copySelected();mode.finish();return true;}
             if(id==2){forwardSelected();mode.finish();return true;}
             if(id==3){
                 ArrayList<Long> ids=new ArrayList<>(selected);
-                MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(ids,true);mainHandler.post(()->{mode.finish();Toast.makeText(ConversationActivity.this,"تم تمييز الرسائل المحددة بنجمة",Toast.LENGTH_SHORT).show();});});
+                boolean starredTarget=!isFirstSelectedMessageStarred();
+                MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(ids,starredTarget);mainHandler.post(()->{
+                    mode.finish();
+                    Toast.makeText(ConversationActivity.this,starredTarget?"تم تمييز الرسائل المحددة بنجمة":"تم حذف النجمة من الرسائل المحددة",Toast.LENGTH_SHORT).show();
+                });});
                 return true;
             }
             if(id==4){ArrayList<Long> ids=new ArrayList<>(selected);new AlertDialog.Builder(ConversationActivity.this).setTitle("حذف الرسائل؟").setMessage("هل تريد حذف "+ids.size()+" رسالة محددة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{db.deleteMessages(ids);mainHandler.post(()->loadMessages(false));})).show();mode.finish();return true;}
