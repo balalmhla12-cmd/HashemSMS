@@ -188,7 +188,7 @@ public class ForwardShareActivity extends AppCompatActivity {
         TextView avatar=label(p.group?"👥":p.name.substring(0,1),18,UiResources.color(this,R.color.primary_variant),true);avatar.setBackground(shape(container,0,28));row.addView(avatar,lp(46,46));
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
         TextView name=label(p.name,16,text,true);name.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);info.addView(name,lp(-1,27));
-        TextView detail=label(p.group?groupCount(p.address)+" أعضاء":p.address,12,muted,false);detail.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);info.addView(detail,lp(-1,22));
+        TextView detail=label(p.group?groupCount(p.address)+" أعضاء":p.address,12,muted,false);detail.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);info.addView(detail,lp(-1,22));
         row.addView(info,new LinearLayout.LayoutParams(0,UiResources.dp(this,60),1));
         TextView check=label(checked?"✓":"○",25,checked?onPrimary:muted,true);if(checked)check.setBackground(shape(primary,0,22));
         row.addView(check,lp(42,42));
