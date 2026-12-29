@@ -91,14 +91,19 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
   tabOrderResetLabel.setTextSize(10);
   tabOrderResetLabel.setTextColor(UiResources.color(this,R.color.on_surface_variant));
   tabOrderResetLabel.setGravity(Gravity.CENTER);
-  LinearLayout resetAction=new LinearLayout(this);
-  resetAction.setOrientation(LinearLayout.VERTICAL);
-  resetAction.setGravity(Gravity.CENTER);
-  resetAction.addView(tabOrderResetButton,new LinearLayout.LayoutParams(UiResources.dp(this,32),UiResources.dp(this,28)));
-  resetAction.addView(tabOrderResetLabel,new LinearLayout.LayoutParams(-2,UiResources.dp(this,12)));
-  LinearLayout.LayoutParams actionLp=new LinearLayout.LayoutParams(UiResources.dp(this,40),UiResources.dp(this,40));
-  filterBar.addView(tabOrderLockButton,actionLp);
-  filterBar.addView(resetAction,actionLp);
+  LinearLayout tabOrderControls=new LinearLayout(this);
+  tabOrderControls.setOrientation(LinearLayout.VERTICAL);
+  tabOrderControls.setGravity(Gravity.CENTER);
+  tabOrderControls.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  tabOrderLockButton.setPadding(0,0,0,0);
+  tabOrderControls.addView(tabOrderLockButton,new LinearLayout.LayoutParams(UiResources.dp(this,22),UiResources.dp(this,20)));
+  tabOrderResetButton.setPadding(0,0,0,0);
+  tabOrderControls.addView(tabOrderResetButton,new LinearLayout.LayoutParams(UiResources.dp(this,16),UiResources.dp(this,16)));
+  tabOrderResetLabel.setVisibility(View.GONE);
+  filterBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  LinearLayout.LayoutParams controlsLp=new LinearLayout.LayoutParams(UiResources.dp(this,26),UiResources.dp(this,40));
+  controlsLp.setMarginEnd(UiResources.dp(this,5));
+  filterBar.addView(tabOrderControls,controlsLp);
   updateTabOrderLockButton();
   LinearLayout.LayoutParams tabsLp=new LinearLayout.LayoutParams(0,UiResources.dp(this,40),1f);filterBar.addView(filtersScroll,tabsLp);root.addView(filterBar,new LinearLayout.LayoutParams(-1,-2));filtersScroll.post(()->filtersScroll.fullScroll(View.FOCUS_RIGHT));
   buildConversationSelectionBar();
@@ -175,43 +180,24 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  }
  void saveTabOrder(LinearLayout row){StringBuilder order=new StringBuilder();for(int i=0;i<row.getChildCount();i++){Object tag=row.getChildAt(i).getTag();if(tag==null)continue;if(order.length()>0)order.append(',');order.append(tag.toString());}getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().putString("order",order.toString()).apply();}
  void updateTabOrderLockButton(){if(tabOrderLockButton==null)return;tabOrderLockButton.setImageResource(tabOrderLocked?R.drawable.ic_lock:R.drawable.ic_lock_open);tabOrderLockButton.setContentDescription(tabOrderLocked?"فتح ترتيب التبويبات":"قفل ترتيب التبويبات");tabOrderLockButton.setColorFilter(UiResources.color(this,tabOrderLocked?R.color.primary_variant:R.color.on_surface));tabOrderLockButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);updateTabOrderResetVisibility();}
-  void updateTabOrderResetVisibility(){int visibility=!tabOrderLocked&&filtersScroll!=null&&filtersScroll.getVisibility()==View.VISIBLE?View.VISIBLE:View.GONE;if(tabOrderResetButton!=null){tabOrderResetButton.setVisibility(visibility);if(tabOrderResetButton.getParent() instanceof View)((View)tabOrderResetButton.getParent()).setVisibility(visibility);}if(tabOrderResetLabel!=null)tabOrderResetLabel.setVisibility(visibility);}
+  void updateTabOrderResetVisibility(){int visibility=!tabOrderLocked&&filtersScroll!=null&&filtersScroll.getVisibility()==View.VISIBLE?View.VISIBLE:View.GONE;if(tabOrderResetButton!=null)tabOrderResetButton.setVisibility(visibility);if(tabOrderResetLabel!=null)tabOrderResetLabel.setVisibility(View.GONE);}
   void resetTabOrderToDefault(){if(tabOrderLocked)return;getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().remove("order").remove("hidden").apply();rebuildFilterTabs();updateFilterTabs();filtersScroll.post(()->filtersScroll.fullScroll(View.FOCUS_RIGHT));}
  void showTabOrderLockTemporarily(){if(tabOrderLockButton==null||filtersScroll==null||filtersScroll.getVisibility()!=View.VISIBLE)return;tabLockButtonTemporarilyVisible=true;tabOrderLockButton.setVisibility(View.VISIBLE);updateTabOrderResetVisibility();tabLockVisibilityHandler.removeCallbacks(hideTabLockRunnable);tabLockVisibilityHandler.postDelayed(hideTabLockRunnable,5L*60L*1000L);}
  void installTabDragHandlers(Button tab,LinearLayout row){
   tab.setOnLongClickListener(v->{
    showTabOrderLockTemporarily();
    if(tabOrderLocked){Toast.makeText(MainActivity.this,"شريط التبويبات مقفل",Toast.LENGTH_SHORT).show();return true;}
-   LinearLayout actions=new LinearLayout(MainActivity.this);
-   actions.setOrientation(LinearLayout.HORIZONTAL);
-   actions.setGravity(Gravity.CENTER);
-   actions.setPadding(UiResources.dp(MainActivity.this,6),0,UiResources.dp(MainActivity.this,6),0);
-   TextView closeAction=new TextView(MainActivity.this);
-   closeAction.setText("×");closeAction.setTextSize(25);closeAction.setGravity(Gravity.CENTER);
-   closeAction.setTextColor(UiResources.color(MainActivity.this,R.color.on_surface));
-   closeAction.setContentDescription("إخفاء التبويب");
-   TextView dragAction=new TextView(MainActivity.this);
-   dragAction.setText("⠿");dragAction.setTextSize(22);dragAction.setGravity(Gravity.CENTER);
-   dragAction.setTextColor(UiResources.color(MainActivity.this,R.color.primary_variant));
-   dragAction.setContentDescription("ترتيب التبويب بالسحب");
-   actions.addView(closeAction,new LinearLayout.LayoutParams(UiResources.dp(MainActivity.this,42),UiResources.dp(MainActivity.this,42)));
-   actions.addView(dragAction,new LinearLayout.LayoutParams(UiResources.dp(MainActivity.this,42),UiResources.dp(MainActivity.this,42)));
-   android.widget.PopupWindow popup=new android.widget.PopupWindow(actions,UiResources.dp(MainActivity.this,92),UiResources.dp(MainActivity.this,44),true);
-   popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
-   popup.setElevation(UiResources.dp(MainActivity.this,8));
-   closeAction.setOnClickListener(action->{
-    String key=String.valueOf(tab.getTag());
-    java.util.HashSet<String> hidden=loadHiddenTabKeys();hidden.add(key);saveHiddenTabKeys(hidden);
-    popup.dismiss();rebuildFilterTabs();updateFilterTabs();
-   });
-   dragAction.setOnClickListener(action->{
-    popup.dismiss();
-    row.setBackground(rounded(UiResources.color(MainActivity.this,R.color.primary_container),UiResources.color(MainActivity.this,R.color.primary),UiResources.dp(MainActivity.this,16)));
-    android.content.ClipData data=android.content.ClipData.newPlainText("tab_order",String.valueOf(tab.getTag()));
-    View.DragShadowBuilder shadow=new View.DragShadowBuilder(tab);
-    if(!tab.startDragAndDrop(data,shadow,tab,0))row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-   });
-   popup.showAsDropDown(v,0,-UiResources.dp(MainActivity.this,48));
+   row.setClipChildren(false);
+   tab.setAlpha(0.45f);
+   tab.setScaleX(1.04f);tab.setScaleY(1.04f);
+   tab.setElevation(UiResources.dp(MainActivity.this,8));
+   row.setBackground(rounded(UiResources.color(MainActivity.this,R.color.primary_container),UiResources.color(MainActivity.this,R.color.primary),UiResources.dp(MainActivity.this,16)));
+   android.content.ClipData data=android.content.ClipData.newPlainText("tab_order",String.valueOf(tab.getTag()));
+   View.DragShadowBuilder shadow=new View.DragShadowBuilder(tab);
+   if(!tab.startDragAndDrop(data,shadow,tab,0)){
+    tab.setAlpha(1f);tab.setScaleX(1f);tab.setScaleY(1f);tab.setElevation(0f);
+    row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+   }
    return true;
   });
   tab.setOnDragListener((target,event)->{
@@ -219,22 +205,35 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
    switch(event.getAction()){
     case android.view.DragEvent.ACTION_DRAG_STARTED:
      return event.getClipDescription()!=null&&event.getClipDescription().hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN);
-    case android.view.DragEvent.ACTION_DRAG_ENTERED:target.setAlpha(0.65f);return true;
-    case android.view.DragEvent.ACTION_DRAG_EXITED:target.setAlpha(1f);return true;
-    case android.view.DragEvent.ACTION_DROP:
-     target.setAlpha(1f);
+    case android.view.DragEvent.ACTION_DRAG_ENTERED:
+     if(target!=event.getLocalState()){target.animate().scaleX(0.96f).scaleY(0.96f).setDuration(100L).start();}
+     return true;
+    case android.view.DragEvent.ACTION_DRAG_LOCATION:{
      View dragged=(View)event.getLocalState();
      if(dragged==null||dragged==target||dragged.getParent()!=row)return true;
-     row.removeView(dragged);
-     int targetIndex=row.indexOfChild(target);
      boolean insertBefore=row.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?event.getX()>=target.getWidth()/2f:event.getX()<target.getWidth()/2f;
-     if(!insertBefore)targetIndex++;
-     targetIndex=Math.max(0,Math.min(targetIndex,row.getChildCount()));
-     row.addView(dragged,targetIndex);saveTabOrder(row);updateFilterTabs();return true;
+     int targetIndex=row.indexOfChild(target);
+     int draggedIndex=row.indexOfChild(dragged);
+     int insertionIndex=targetIndex+(insertBefore?0:1);
+     if(draggedIndex<insertionIndex)insertionIndex--;
+     if(insertionIndex!=draggedIndex){
+      row.removeView(dragged);
+      insertionIndex=Math.max(0,Math.min(insertionIndex,row.getChildCount()));
+      row.addView(dragged,insertionIndex);
+     }
+     return true;
+    }
+    case android.view.DragEvent.ACTION_DRAG_EXITED:
+     target.animate().scaleX(1f).scaleY(1f).setDuration(100L).start();return true;
+    case android.view.DragEvent.ACTION_DROP:
+     target.animate().scaleX(1f).scaleY(1f).setDuration(100L).start();
+     saveTabOrder(row);updateFilterTabs();return true;
     case android.view.DragEvent.ACTION_DRAG_ENDED:
-     target.setAlpha(1f);View finished=(View)event.getLocalState();
-     if(finished!=null){finished.setAlpha(1f);finished.setScaleX(1f);finished.setScaleY(1f);finished.setElevation(0f);}
-     row.setBackgroundColor(android.graphics.Color.TRANSPARENT);return true;
+     target.animate().scaleX(1f).scaleY(1f).setDuration(100L).start();
+     View dragged=(View)event.getLocalState();
+     if(dragged!=null){dragged.setAlpha(1f);dragged.setScaleX(1f);dragged.setScaleY(1f);dragged.setElevation(0f);}
+     row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+     return true;
     default:return true;
    }
   });
