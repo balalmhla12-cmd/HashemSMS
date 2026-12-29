@@ -183,6 +183,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         mainHandler.removeCallbacks(smsUpdateDebounce);
         mainHandler.removeCallbacks(searchDebounce);
         mainHandler.removeCallbacks(hideConversationJumpButton);
+        mainHandler.removeCallbacks(showConversationJumpButton);
         stopContinuousJump();
         if(activeTranslator!=null){activeTranslator.close();activeTranslator=null;}
         super.onDestroy();
