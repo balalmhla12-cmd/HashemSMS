@@ -292,12 +292,13 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         if(jumpIcon!=null){jumpIcon=jumpIcon.mutate();jumpIcon.setTint(UiResources.color(this,R.color.primary_variant));conversationJumpButton.setCompoundDrawablesWithIntrinsicBounds(jumpIcon,null,null,null);}
         conversationJumpButton.setCompoundDrawablePadding(UiResources.dp(this,7));
         conversationJumpButton.setContentDescription("الانتقال إلى آخر الرسائل أو أولها");
+        conversationJumpButton.setOnClickListener(v->jumpToConversationEdge());
         FrameLayout.LayoutParams jumpLp=new FrameLayout.LayoutParams(-2,UiResources.dp(this,40),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         jumpLp.setMargins(0,0,0,UiResources.dp(this,10));
         messagesFrame.addView(conversationJumpButton,jumpLp);
         android.view.GestureDetector jumpGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(android.view.MotionEvent e){return true;}
-            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){jumpToConversationEdge();return true;}
+            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){conversationJumpButton.performClick();return true;}
             @Override public boolean onDoubleTap(android.view.MotionEvent e){jumpToConversationBoundary();return true;}
             @Override public void onLongPress(android.view.MotionEvent e){startContinuousJump();}
         });
@@ -306,7 +307,6 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(action==android.view.MotionEvent.ACTION_DOWN)mainHandler.removeCallbacks(hideConversationJumpButton);
             jumpGestures.onTouchEvent(event);
             if(action==android.view.MotionEvent.ACTION_UP){
-                view.performClick();
                 stopContinuousJump();
                 mainHandler.removeCallbacks(hideConversationJumpButton);
                 mainHandler.postDelayed(hideConversationJumpButton,1200L);
