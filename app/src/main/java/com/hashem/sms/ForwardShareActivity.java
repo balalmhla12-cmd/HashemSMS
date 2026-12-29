@@ -184,7 +184,7 @@ public class ForwardShareActivity extends AppCompatActivity {
     }
 
     private void addPersonRow(Person p){
-        boolean checked=selected.containsKey(p.address);
+        boolean checked=p.group?isGroupFullySelected(p):selected.containsKey(p.address);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView avatar=label(p.group?"👥":p.name.substring(0,1),18,UiResources.color(this,R.color.primary_variant),true);avatar.setBackground(shape(container,0,28));row.addView(avatar,lp(46,46));
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
@@ -195,7 +195,18 @@ public class ForwardShareActivity extends AppCompatActivity {
         row.addView(check,lp(42,42));
         row.setPadding(UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5));
         row.setOnClickListener(v->{if(p.group)toggleGroup(p);else togglePerson(p);});
-        list.addView(row,lp(-1,68));View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.outline_variant));list.addView(line,lp(-1,1));
+        list.addView(row,lp(-1,68));View line=new View(this);line.setBackgroundColor(UiResources.color(this,R.color.outline));list.addView(line,lp(-1,1));
+    }
+
+    private boolean isGroupFullySelected(Person group){
+        Cursor c=null;boolean found=false;
+        try{
+            c=db.groupMembers(Long.parseLong(group.address));
+            if(!c.moveToFirst())return false;
+            do{String memberAddress=c.getString(c.getColumnIndexOrThrow("address"));if(memberAddress==null||!selected.containsKey(memberAddress))return false;found=true;}while(c.moveToNext());
+            return found;
+        }catch(Exception e){return false;}
+        finally{if(c!=null)c.close();}
     }
 
     private int groupCount(String id){
