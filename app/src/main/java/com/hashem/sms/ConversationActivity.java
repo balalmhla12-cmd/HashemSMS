@@ -1030,7 +1030,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     void showMessageMenu(View anchor,ConversationMessage item){
         PopupMenu menu=new PopupMenu(this,anchor);menu.setForceShowIcon(true);
         String starAction=item.star==1?"حذف النجمة":"تمييز بنجمة";
-        menu.getMenu().add(starAction).setIcon(item.star==1?R.drawable.ic_star_filled:R.drawable.ic_star);if("out".equals(item.type)&&(isFailed(item.status)||"scheduled".equalsIgnoreCase(item.status)))menu.getMenu().add("تعديل").setIcon(android.R.drawable.ic_menu_edit);menu.getMenu().add("حذف").setIcon(R.drawable.ic_delete);menu.getMenu().add("تفاصيل الرسالة").setIcon(R.drawable.ic_more_vert);
+        menu.getMenu().add(starAction).setIcon(item.star==1?R.drawable.ic_star:R.drawable.ic_star);if("out".equals(item.type)&&(isFailed(item.status)||"scheduled".equalsIgnoreCase(item.status)))menu.getMenu().add("تعديل").setIcon(android.R.drawable.ic_menu_edit);menu.getMenu().add("حذف").setIcon(R.drawable.ic_delete);menu.getMenu().add("تفاصيل الرسالة").setIcon(R.drawable.ic_more_vert);
         menu.setOnMenuItemClickListener(choice->{
             if(starAction.contentEquals(choice.getTitle())){MESSAGE_EXECUTOR.execute(()->{db.setMessagesStarred(new ArrayList<>(Collections.singletonList(item.id)),item.star!=1);mainHandler.post(()->loadMessages(false));});return true;}if("تعديل".contentEquals(choice.getTitle())){editMessage(item);return true;}if("تفاصيل الرسالة".contentEquals(choice.getTitle())){
                 String direction="out".equals(item.type)?"صادرة":"واردة",status=displayStatus(item.status);if(status.isEmpty())status="غير معروفة";
