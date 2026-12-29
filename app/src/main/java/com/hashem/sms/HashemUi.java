@@ -25,7 +25,7 @@ final class HashemUi implements Application.ActivityLifecycleCallbacks {
 
     HashemUi(Context context) {
         int mode = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getInt(KEY_NIGHT, AppCompatDelegate.MODE_NIGHT_NO);
+                .getInt(KEY_NIGHT, AppCompatDelegate.MODE_NIGHT_YES);
         AppCompatDelegate.setDefaultNightMode(mode);
     }
 
@@ -131,6 +131,7 @@ final class HashemUi implements Application.ActivityLifecycleCallbacks {
                     new android.graphics.drawable.GradientDrawable();
             track.setColor(UiResources.color(main, R.color.home_toggle_background));
             track.setCornerRadius(dp(18));
+            track.setStroke(dp(1), UiResources.color(main, R.color.home_header));
             toggle.setBackground(track);
 
             TextView sun = themeIcon("☀", "الوضع العادي");
