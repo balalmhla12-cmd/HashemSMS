@@ -88,7 +88,6 @@ public class ForwardShareActivity extends AppCompatActivity {
         Button cancel=actionButton("إلغاء",false),send=actionButton("إرسال",true);
         LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,UiResources.dp(this,48),1);half.setMargins(UiResources.dp(this,4),0,UiResources.dp(this,4),0);
         bottom.addView(cancel,half);bottom.addView(send,half);
-        cancel.setOnClickListener(v->setResult(Activity.RESULT_CANCELED));
         cancel.setOnClickListener(v->finish());
         send.setOnClickListener(v->{
             if(selected.isEmpty()){Toast.makeText(this,"حدد مستلماً واحداً على الأقل",Toast.LENGTH_SHORT).show();return;}
@@ -110,7 +109,7 @@ public class ForwardShareActivity extends AppCompatActivity {
             close.setOnClickListener(v->{searching=false;query="";buildToolbar(false);render();});
             search=new EditText(this);search.setSingleLine(true);search.setTextSize(16);search.setTextColor(onPrimary);search.setHintTextColor(0xCCFFFFFF);
             search.setHint("بحث بالاسم أو الرقم");search.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-            search.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            search.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             toolbar.addView(search,new LinearLayout.LayoutParams(0,UiResources.dp(this,52),1));
             search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){query=s.toString();render();}public void afterTextChanged(Editable e){}});
         }else{
@@ -160,7 +159,7 @@ public class ForwardShareActivity extends AppCompatActivity {
         if(!q.isEmpty()&&!showGroups){
             selectAll=label("تحديد الكل  ✓",14,onPrimary,true);selectAll.setBackground(shape(primary,0,22));
             selectAll.setPadding(UiResources.dp(this,14),0,UiResources.dp(this,14),0);
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);row.addView(selectAll,lp(-2,38));list.addView(row,lp(-1,46));
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);row.addView(selectAll,lp(-2,38));list.addView(row,lp(-1,46));
             selectAll.setOnClickListener(v->{for(Person p:filtered)selected.put(p.address,p.name);render();});
         }
         if(filtered.isEmpty()){TextView empty=label(showGroups?"لا توجد مجموعات محفوظة":"لا توجد نتائج",15,muted,false);list.addView(empty,lp(-1,90));return;}
@@ -188,7 +187,7 @@ public class ForwardShareActivity extends AppCompatActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView avatar=label(p.group?"👥":p.name.substring(0,1),18,UiResources.color(this,R.color.primary_variant),true);avatar.setBackground(shape(container,0,28));row.addView(avatar,lp(46,46));
         LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(UiResources.dp(this,12),0,UiResources.dp(this,8),0);
-        TextView name=label(p.name,16,text,true);name.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);info.addView(name,lp(-1,27));
+        TextView name=label(p.name,16,text,true);name.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);info.addView(name,lp(-1,27));
         TextView detail=label(p.group?groupCount(p.address)+" أعضاء":p.address,12,muted,false);detail.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);info.addView(detail,lp(-1,22));
         row.addView(info,new LinearLayout.LayoutParams(0,UiResources.dp(this,60),1));
         TextView check=label(checked?"✓":"○",25,checked?onPrimary:muted,true);if(checked)check.setBackground(shape(primary,0,22));
