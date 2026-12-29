@@ -1358,10 +1358,10 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private void sendPendingMms(String caption){if(attachmentPreparing){Toast.makeText(this,"انتظر حتى يكتمل تجهيز المرفق.",Toast.LENGTH_SHORT).show();return;}if(pendingImageFile==null||!pendingImageFile.isFile()){Toast.makeText(this,"المرفق غير متاح؛ أعد اختياره.",Toast.LENGTH_LONG).show();return;}final java.io.File file=pendingImageFile;final String mime=pendingAttachmentMime;final String recipient=address;choosePreferredOrPrompt(new SubscriptionChoiceCallback(){public void onSelected(int subId){pendingImageFile=null;pendingImageUri=null;attachmentPreview.setVisibility(View.GONE);composer.setText("");SmsSending.SEND_EXECUTOR.execute(()->MmsSending.sendAttachment(getApplicationContext(),new Db(getApplicationContext()),recipient,caption,file,mime,subId));}public void onCancelled(){}});}
     private void confirmRetryLatestFailed(ConversationMessage item){
         if(item==null||item.id<=0||item.id!=latestFailedMessageId||!"out".equals(item.type)||!isFailed(item.status))return;
-        new AlertDialog.Builder(this).setTitle("إعادة الإرسال؟")
-                .setMessage("هل تريد إعادة إرسال آخر رسالة فاشلة فقط؟")
-                .setNegativeButton("إلغاء",null)
-                .setPositiveButton("إعادة الإرسال",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{
+        new AlertDialog.Builder(this)
+                .setMessage("هل تريد إعادة الإرسال؟")
+                .setNegativeButton("لا",null)
+                .setPositiveButton("نعم",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{
                     Db workerDb=new Db(getApplicationContext());
                     long currentLatest=workerDb.latestFailedMessageId(address);
                     runOnUiThread(()->{
@@ -1371,8 +1371,6 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                             loadMessages(false);
                             return;
                         }
-                        latestFailedMessageId=-1L;
-                        if(messageAdapter!=null)messageAdapter.notifyItemRangeChanged(0,messageAdapter.getItemCount());
                         if(item.attachmentPath!=null)retryMms(item);
                         else dispatchSms(address,item.body,"CONVERSATION",3000,4000,item.id);
                     });
