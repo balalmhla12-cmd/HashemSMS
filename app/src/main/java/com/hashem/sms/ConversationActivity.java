@@ -843,11 +843,24 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("SMS",item.body));
         Toast.makeText(this,"تم نسخ الرسالة",Toast.LENGTH_SHORT).show();
     }
+    private static final int REQUEST_FORWARD_RECIPIENTS=812;
+    private String pendingForwardBody="";
     void forwardMessage(ConversationMessage item){
-        final EditText recipient=new EditText(this);recipient.setHint("رقم المستلم");
-        new AlertDialog.Builder(this).setTitle("إعادة توجيه الرسالة").setMessage(item.body).setView(recipient)
-            .setPositiveButton("إرسال",(dialog,which)->sendForwarded(recipient.getText().toString().trim(),item.body))
-            .setNegativeButton("إلغاء",null).show();
+        if(item==null||item.body==null||item.body.trim().isEmpty())return;
+        pendingForwardBody=item.body;
+        Intent picker=new Intent(this,ForwardShareActivity.class);
+        picker.putExtra("forward_body",item.body);
+        startActivityForResult(picker,REQUEST_FORWARD_RECIPIENTS);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=REQUEST_FORWARD_RECIPIENTS||resultCode!=Activity.RESULT_OK||data==null)return;
+        ArrayList<String> recipients=data.getStringArrayListExtra("forward_recipients");
+        if(recipients==null||recipients.isEmpty())return;
+        String body=pendingForwardBody;
+        pendingForwardBody="";
+        for(String recipient:recipients)sendForwarded(recipient,body);
+        Toast.makeText(this,"تم تجهيز إعادة التوجيه إلى "+recipients.size()+" مستلم",Toast.LENGTH_SHORT).show();
     }
     private void translateMessage(ConversationMessage item){
         if(item==null||item.body==null||item.body.trim().isEmpty())return;
