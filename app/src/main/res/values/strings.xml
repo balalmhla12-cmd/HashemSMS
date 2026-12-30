@@ -113,7 +113,6 @@
     <string name="settings_message_size_desc">اضبط حجم نص الرسائل وأزرار إجراءاتها داخل المحادثة.</string>
     <string name="settings_message_size_saved">تم حفظ حجم النص: %1$s. سيظهر عند فتح المحادثة.</string>
     <string name="settings_backup">النسخ الاحتياطي والاستعادة</string>
-    <string name="settings_backup_desc">تصدير الرسائل والمرفقات واستعادتها بأمان.</string>
 
     <string name="settings_about_section">حول التطبيق والمساعدة</string>
     <string name="backup_create">إنشاء نسخة احتياطية</string>
@@ -147,8 +146,6 @@
     <string name="app_lock_auth_cancelled">لم يتم التحقق؛ لا يزال التطبيق مقفلاً.</string>
     <string name="backup_activity_description">أنشئ نسخة احتياطية من الرسائل والمجموعات والجدولة وسجل الإرسال والمرفقات، أو استعد نسخة محفوظة.</string>
     <string name="backup_activity_safety_note">تُفحص سلامة الأرشيف قبل الاستعادة، ويُحتفظ بنسخة أمان من البيانات الحالية قبل استبدالها. تُرفض النسخ التالفة أو الصادرة من إصدار قاعدة بيانات أحدث.</string>
-    <string name="backup_manage">إدارة النسخ الاحتياطي</string>
-    <string name="backup_manage_desc">إنشاء نسخة أو استعادة نسخة محفوظة من الرسائل والمرفقات.</string>
     <string name="pick_selected_bar">%1$d جهات اتصال محددة</string>
     <string name="bulk_default_campaign_name">حملة %1$s</string>
     <string name="bulk_sent_of_total">تم إرسالها من أصل %1$d رسالة</string>
