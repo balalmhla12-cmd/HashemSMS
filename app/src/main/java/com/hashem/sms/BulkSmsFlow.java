@@ -40,6 +40,9 @@ final class BulkSmsFlow {
     boolean dragging = false;
     boolean selectionMode = false;
     boolean dragSelectValue = true;
+    boolean contactsExpanded = false;
+    TextView pickerCardTitle;
+    LinearLayout pickerListHeading;
     int lastDragPosition = RecyclerView.NO_POSITION;
     float dragStartY;
     String queryText = "";
@@ -60,6 +63,7 @@ final class BulkSmsFlow {
     void begin() {
         step = 1;
         selectionMode = false;
+        contactsExpanded = false;
         dragging = false;
         dragSelectValue = true;
         lastDragPosition = RecyclerView.NO_POSITION;
@@ -130,7 +134,7 @@ final class BulkSmsFlow {
     void showContactsPermissionState() {
         if (contactState == null) return;
         contactState.setText("يلزم إذن جهات الاتصال لعرض الأسماء والأرقام. يمكنك منح الإذن ثم متابعة اختيار المستلمين.");
-        contactState.setVisibility(View.VISIBLE);
+        contactState.setVisibility(contactsExpanded ? View.VISIBLE : View.GONE);
         contactState.setClickable(true);
         contactState.setOnClickListener(v -> requestBulkContactsPermission());
     }
@@ -215,11 +219,11 @@ final class BulkSmsFlow {
 
     void buildBackButton() {
         FrameLayout bar = new FrameLayout(activity);
-        TextView back = new TextView(activity); back.setText("←"); back.setTextSize(28);
+        TextView back = new TextView(activity); back.setText("→"); back.setTextSize(28);
         back.setTextColor(UiResources.color(activity, R.color.on_surface)); back.setGravity(Gravity.CENTER);
         back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
         back.setOnClickListener(v -> { step = 0; render(); activity.render(); });
-        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL));
+        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
         flowRoot.addView(bar, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)));
     }
 
@@ -227,7 +231,7 @@ final class BulkSmsFlow {
         FrameLayout header = new FrameLayout(activity);
         header.setBackground(activity.rounded(UiResources.color(activity, R.color.bulk_header), 0, UiResources.dp(activity, 18)));
         TextView back = new TextView(activity);
-        back.setText("←");
+        back.setText("→");
         back.setTextSize(25);
         back.setTextColor(UiResources.color(activity, R.color.on_surface));
         back.setGravity(Gravity.CENTER);
@@ -256,7 +260,7 @@ final class BulkSmsFlow {
             }
         });
         FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
-                UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL);
+                UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
         TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 17, true);
         title.setTextColor(UiResources.color(activity, R.color.on_surface));
@@ -280,32 +284,38 @@ final class BulkSmsFlow {
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50));
         searchLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
         flowRoot.addView(query, searchLp);
+        query.setVisibility(View.GONE);
 
 
         selectedPanel = new FrameLayout(activity); selectedPanel.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
         LinearLayout summary = new LinearLayout(activity); summary.setGravity(Gravity.CENTER_VERTICAL); summary.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        TextView selectedTitle = label("جهات الاتصال المحددة", 15, true); summary.addView(selectedTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        pickerCardTitle = label("اضغط هنا لاختيار المستلمين", 15, true); summary.addView(pickerCardTitle, new LinearLayout.LayoutParams(0, -2, 1));
         selectedCountLabel = label(selected.size() + " محددة", 13, true); selectedCountLabel.setTextColor(UiResources.color(activity, R.color.primary_variant));
         summary.addView(selectedCountLabel); selectedContent.addView(summary);
         ScrollView chipScroll = new ScrollView(activity); chipScroll.setVerticalScrollBarEnabled(true);
         selectedPreview = new LinearLayout(activity); selectedPreview.setOrientation(LinearLayout.VERTICAL); selectedPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); chipScroll.addView(selectedPreview);
         selectedContent.addView(chipScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 48)));
         selectedPanel.addView(selectedContent, new FrameLayout.LayoutParams(-1, -1));
+        selectedPanel.setClickable(true);
+        selectedPanel.setFocusable(true);
+        selectedPanel.setOnClickListener(v -> toggleContactsPicker());
         LinearLayout.LayoutParams selectedLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 84));
         selectedLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6)); flowRoot.addView(selectedPanel, selectedLp);
         updateSelectedPreview();
 
-        LinearLayout listHeading = new LinearLayout(activity); listHeading.setGravity(Gravity.CENTER_VERTICAL); listHeading.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout listHeading = new LinearLayout(activity); pickerListHeading = listHeading; listHeading.setGravity(Gravity.CENTER_VERTICAL); listHeading.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView allButton = label("□  تحديد الكل", 14, true); allButton.setTextColor(UiResources.color(activity, R.color.primary_variant)); allButton.setPadding(UiResources.dp(activity, 8), 0, UiResources.dp(activity, 8), 0);
         allButton.setOnClickListener(v -> toggleAllVisible());
         TextView contactsTitle = label("جهات الاتصال", 14, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 34), 1)); listHeading.addView(allButton);
         LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 34)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
+        listHeading.setVisibility(View.GONE);
 
         recycler = new AccessibleRecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
         adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         recycler.setClipToPadding(false); recycler.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 4), UiResources.dp(activity, 8), UiResources.dp(activity, 4));
         LinearLayout.LayoutParams recyclerLp = new LinearLayout.LayoutParams(-1, 0, 1); recyclerLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 8)); flowRoot.addView(recycler, recyclerLp);
+        recycler.setVisibility(View.GONE);
         applyFilter("");
         query.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
@@ -322,6 +332,23 @@ final class BulkSmsFlow {
         contactState.setGravity(Gravity.CENTER);
         if (!contacts.isEmpty()) contactState.setVisibility(View.GONE);
         flowRoot.addView(contactState, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 64)));
+        contactState.setVisibility(View.GONE);
+    }
+
+    void toggleContactsPicker() {
+        contactsExpanded = !contactsExpanded;
+        if (pickerCardTitle != null)
+            pickerCardTitle.setText(contactsExpanded ? "جهات الاتصال المحددة" : "اضغط هنا لاختيار المستلمين");
+        if (query != null) query.setVisibility(contactsExpanded ? View.VISIBLE : View.GONE);
+        if (pickerListHeading != null) pickerListHeading.setVisibility(contactsExpanded ? View.VISIBLE : View.GONE);
+        if (recycler != null) recycler.setVisibility(contactsExpanded && !visibleContacts.isEmpty() ? View.VISIBLE : View.GONE);
+        if (contactState != null) {
+            boolean needsPermission = activity.checkSelfPermission("android.permission.READ_CONTACTS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED;
+            contactState.setVisibility(contactsExpanded && (needsPermission || visibleContacts.isEmpty()) ? View.VISIBLE : View.GONE);
+        }
+        if (contactsExpanded && activity.checkSelfPermission("android.permission.READ_CONTACTS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) requestBulkContactsPermission();
     }
 
     void showManualEntryDialog() {
