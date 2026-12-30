@@ -406,6 +406,12 @@ final class BulkSmsFlow {
             }
         });
         diff.dispatchUpdatesTo(adapter);
+        if (recycler != null) recycler.setVisibility(contactsExpanded && !visibleContacts.isEmpty() ? View.VISIBLE : View.GONE);
+        if (contactState != null) {
+            boolean noMatches = visibleContacts.isEmpty();
+            contactState.setText(contacts.isEmpty() ? "لا توجد جهات اتصال بأرقام هاتف" : "لا توجد جهات اتصال مطابقة");
+            contactState.setVisibility(contactsExpanded && noMatches ? View.VISIBLE : View.GONE);
+        }
     }
 
     boolean isSelected(String[] contact) {
