@@ -116,7 +116,7 @@ final class BulkSmsFlow {
                     applyFilter(queryText);
                     if (contactState != null) {
                         boolean empty = contacts.isEmpty();
-                        contactState.setVisibility(empty ? View.VISIBLE : View.GONE);
+                        contactState.setVisibility(contactsExpanded && empty ? View.VISIBLE : View.GONE);
                         contactState.setText(loadFailure != null
                                 ? "تعذّر تحميل جهات الاتصال. اضغط هنا للمحاولة مجددًا."
                                 : empty ? "لا توجد جهات اتصال بأرقام هاتف" : "");
