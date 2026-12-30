@@ -86,7 +86,6 @@ final class BulkSmsFlow {
         if (activity.checkSelfPermission("android.permission.READ_CONTACTS")
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             showContactsPermissionState();
-            requestBulkContactsPermission();
             return;
         }
         final long requestStartedAt = android.os.SystemClock.uptimeMillis();
