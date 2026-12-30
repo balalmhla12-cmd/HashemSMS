@@ -40,7 +40,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     private long latestFailedMessageId = -1L;
     private FrameLayout messagesFrame;
     private View conversationTopBar;
-    private TextView conversationJumpButton;
+    private AccessibleTextView conversationJumpButton;
     private int pendingNewIncomingCount=0;
     private boolean jumpToOldestRequested=false;
     private boolean continuousJumpActive=false;
