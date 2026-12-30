@@ -1180,6 +1180,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             MenuItem forward=menu.add(0,2,3,"إعادة توجيه");forward.setIcon(R.drawable.ic_forward);forward.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
             MenuItem star=menu.add(0,3,4,"تمييز بنجمة");star.setIcon(R.drawable.ic_star);star.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
             MenuItem delete=menu.add(0,4,5,"حذف");delete.setIcon(R.drawable.ic_delete);delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            MenuItem share=menu.add(0,7,6,"إرسال عبر");share.setIcon(android.R.drawable.ic_menu_share);share.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
             updateSelectionStarAction(menu);
             return true;
         }
@@ -1200,6 +1201,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 return true;
             }
             if(id==4){ArrayList<Long> ids=new ArrayList<>(selected);new AlertDialog.Builder(ConversationActivity.this).setTitle("حذف الرسائل؟").setMessage("هل تريد حذف "+ids.size()+" رسالة محددة؟").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(dialog,which)->MESSAGE_EXECUTOR.execute(()->{db.deleteMessages(ids);mainHandler.post(()->loadMessages(false));})).show();mode.finish();return true;}
+            if(id==7){shareSelected();mode.finish();return true;}
             return false;
         }
         public void onDestroyActionMode(ActionMode mode){ArrayList<Long> old=new ArrayList<>(selected);selected.clear();actionMode=null;if(conversationTopBar!=null)conversationTopBar.setVisibility(View.VISIBLE);selectionTitle.setText(conversationTitle());updateContactAvatar();if(messageAdapter!=null)for(Long id:old)messageAdapter.refreshSelection(id);loadMessages(false);}
@@ -1207,6 +1209,29 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
 
     void copySelected(){ArrayList<Long> ids=new ArrayList<>(selected);MESSAGE_EXECUTOR.execute(()->{StringBuilder copied=new StringBuilder();Cursor c=null;try{c=db.messagesByIds(ids);while(c.moveToNext())copied.append(c.getString(c.getColumnIndexOrThrow("body"))).append("\n");}finally{if(c!=null)c.close();}String text=copied.toString();runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("SMS",text));Toast.makeText(this,"تم نسخ الرسائل",Toast.LENGTH_SHORT).show();});});}
     void forwardSelected(){ArrayList<Long> ids=new ArrayList<>(selected);MESSAGE_EXECUTOR.execute(()->{StringBuilder body=new StringBuilder();Cursor c=null;try{c=db.messagesByIds(ids);while(c.moveToNext())body.append(c.getString(c.getColumnIndexOrThrow("body"))).append("\n");}finally{if(c!=null)c.close();}final String forwardedBody=body.toString().trim();runOnUiThread(()->{final EditText to=new EditText(this);to.setHint("رقم المستلم");new AlertDialog.Builder(this).setTitle("إعادة توجيه").setMessage(forwardedBody).setView(to).setPositiveButton("إرسال",(d,w)->sendForwarded(to.getText().toString().trim(),forwardedBody)).setNegativeButton("إلغاء",null).show();});});}
+
+    void shareSelected(){
+        ArrayList<Long> ids=new ArrayList<>(selected);
+        MESSAGE_EXECUTOR.execute(()->{
+            StringBuilder body=new StringBuilder();
+            Cursor cursor=null;
+            try{
+                cursor=db.messagesByIds(ids);
+                while(cursor.moveToNext())body.append(cursor.getString(cursor.getColumnIndexOrThrow("body"))).append("\\n");
+            }finally{if(cursor!=null)cursor.close();}
+            String sharedBody=body.toString().trim();
+            mainHandler.post(()->{
+                if(sharedBody.isEmpty()){
+                    Toast.makeText(ConversationActivity.this,"لا يوجد نص لمشاركته",Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent shareIntent=new Intent(Intent.ACTION_SEND);
+                shareIntent.setType("text/plain");
+                shareIntent.putExtra(Intent.EXTRA_TEXT,sharedBody);
+                startActivity(Intent.createChooser(shareIntent,"إرسال عبر"));
+            });
+        });
+    }
 
     void sendForwarded(String recipient,String body){if(recipient.isEmpty()||body.trim().isEmpty()){Toast.makeText(this,"أدخل رقم المستلم",Toast.LENGTH_SHORT).show();return;}dispatchSms(recipient,body,"FORWARD",7000,8000);}
     void send(){String body=composer.getText().toString().trim();if(attachmentPreparing||(pendingImageUri!=null&&pendingImageFile==null)){Toast.makeText(this,"انتظر حتى يكتمل تجهيز المرفق.",Toast.LENGTH_SHORT).show();return;}if(pendingImageFile!=null){sendPendingMms(body);return;}if(body.isEmpty())return;if(body.startsWith("*711")&&(body.length()==4||Character.isWhitespace(body.charAt(4))||body.charAt(4)==58)){String approvedBody=body.substring(4).trim();if(approvedBody.startsWith(":"))approvedBody=approvedBody.substring(1).trim();if(approvedBody.isEmpty()){Toast.makeText(this,"اكتب نص الرسالة بعد الرمز *711",Toast.LENGTH_LONG).show();return;}if(SponsorService.requestOnAccount(getApplicationContext(),address,body,0L)){composer.setText("");}else{Toast.makeText(this,"تعذّر إرسال طلب *711. تحقق من رصيد الشريحة ومن رقم المحادثة.",Toast.LENGTH_LONG).show();}return;}dispatchSms(address,body,"CONVERSATION",3000,4000,()->composer.setText(""));}
