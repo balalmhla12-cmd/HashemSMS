@@ -222,7 +222,7 @@ final class BulkSmsFlow {
         back.setTextColor(UiResources.color(activity, R.color.on_surface)); back.setGravity(Gravity.CENTER);
         back.setContentDescription("رجوع"); back.setClickable(true); back.setFocusable(true);
         back.setOnClickListener(v -> { step = 0; render(); activity.render(); });
-        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        bar.addView(back, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL));
         flowRoot.addView(bar, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 42)));
     }
 
@@ -259,7 +259,7 @@ final class BulkSmsFlow {
             }
         });
         FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
-                UiResources.dp(activity, 48), -1, Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                UiResources.dp(activity, 48), -1, Gravity.END | Gravity.CENTER_VERTICAL);
         header.addView(back, backLp);
         TextView title = label(step == 1 ? "اختيار المستلمين" : "مراجعة المستلمين", 17, true);
         title.setTextColor(UiResources.color(activity, R.color.on_surface));
