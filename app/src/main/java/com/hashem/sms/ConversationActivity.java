@@ -830,6 +830,16 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             h.selector.setOnClickListener(v->{if(actionMode!=null)toggleSelection(item.id);});
             View.OnLongClickListener longPress=v->{toggleSelection(item.id);return true;};
             View.OnClickListener tap=v->{if(actionMode!=null)toggleSelection(item.id);else showActions(item.id);};
+            final float[] messageTouchStart={0f,0f};
+            View.OnTouchListener detailsSwipe=(view,event)->{
+                if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){messageTouchStart[0]=event.getRawX();messageTouchStart[1]=event.getRawY();return false;}
+                if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP){
+                    float dx=event.getRawX()-messageTouchStart[0],dy=event.getRawY()-messageTouchStart[1];
+                    if(dx>UiResources.dp(ConversationActivity.this,64)&&dx>Math.abs(dy)*1.25f){showMessageDetails(item);return true;}
+                }
+                return false;
+            };
+            h.bubble.setOnTouchListener(detailsSwipe);h.body.setOnTouchListener(detailsSwipe);h.meta.setOnTouchListener(detailsSwipe);h.media.setOnTouchListener(detailsSwipe);
             h.bubble.setOnLongClickListener(longPress);h.body.setOnLongClickListener(longPress);h.meta.setOnLongClickListener(longPress);h.selector.setOnLongClickListener(longPress);
             h.bubble.setOnClickListener(tap);h.body.setOnClickListener(tap);h.meta.setOnClickListener(tap);
             h.copy.setOnClickListener(v->copyMessage(item));h.forward.setOnClickListener(v->forwardMessage(item));
@@ -1095,6 +1105,12 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 else Toast.makeText(this,"تعذّر تعديل الرسالة؛ ربما بدأ إرسالها بالفعل.",Toast.LENGTH_LONG).show();
             });
         });
+    }
+
+    void showMessageDetails(ConversationMessage item){
+        String direction="out".equals(item.type)?"صادرة":"واردة",status=displayStatus(item.status);
+        if(status.isEmpty())status="غير معروفة";
+        new AlertDialog.Builder(this).setTitle("تفاصيل الرسالة").setMessage(direction+"\\n"+status+"\\n\\n"+item.body).setPositiveButton("إغلاق",null).show();
     }
 
     void showMessageMenu(View anchor,ConversationMessage item){
