@@ -32,6 +32,7 @@ import com.google.mlkit.nl.translate.*;
 import com.google.mlkit.common.model.DownloadConditions;
 
 public class ConversationActivity extends androidx.appcompat.app.AppCompatActivity {
+    static final class AccessibleTextView extends androidx.appcompat.widget.AppCompatTextView { AccessibleTextView(android.content.Context context){super(context);} @Override public boolean performClick(){return super.performClick();} }
     Db db; String address; LinearLayout root; RecyclerView messages; ConversationAdapter messageAdapter; EditText search, composer; TextView selectionTitle; ActionMode actionMode; final ArrayList<Long> selected = new ArrayList<>();
     private static final ExecutorService MESSAGE_EXECUTOR = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -280,7 +281,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         
         messagesFrame=new FrameLayout(this);
         messagesFrame.addView(messages,new FrameLayout.LayoutParams(-1,-1));
-        conversationJumpButton=new TextView(this);
+        conversationJumpButton=new AccessibleTextView(this);
         conversationJumpButton.setGravity(Gravity.CENTER);
         conversationJumpButton.setSingleLine(true);
         conversationJumpButton.setTextSize(13);
@@ -299,7 +300,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         messagesFrame.addView(conversationJumpButton,jumpLp);
         android.view.GestureDetector jumpGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(android.view.MotionEvent e){return true;}
-            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){conversationJumpButton.performClick();return true;}
+            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){return true;}
             @Override public boolean onDoubleTap(android.view.MotionEvent e){jumpToConversationBoundary();return true;}
             @Override public void onLongPress(android.view.MotionEvent e){startContinuousJump();}
         });
@@ -308,6 +309,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             if(action==android.view.MotionEvent.ACTION_DOWN)mainHandler.removeCallbacks(hideConversationJumpButton);
             jumpGestures.onTouchEvent(event);
             if(action==android.view.MotionEvent.ACTION_UP){
+                if(event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout())view.performClick();
                 stopContinuousJump();
                 mainHandler.removeCallbacks(hideConversationJumpButton);
                 mainHandler.postDelayed(hideConversationJumpButton,1200L);
