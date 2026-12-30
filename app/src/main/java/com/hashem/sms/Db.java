@@ -233,6 +233,13 @@ public class Db extends SQLiteOpenHelper{
   finally{if(c!=null)c.close();}
   return addresses;
  }
+ public java.util.Map<String,Integer> unreadIncomingMessageCounts(){
+  java.util.HashMap<String,Integer> counts=new java.util.HashMap<>();
+  Cursor c=null;
+  try{c=getReadableDatabase().rawQuery("SELECT address,COUNT(*) FROM messages WHERE type='in' AND read=0 AND trash=0 AND address IS NOT NULL AND address!='' GROUP BY address",null);while(c.moveToNext()){String address=c.getString(0);if(address!=null&&!address.trim().isEmpty())counts.put(address,c.getInt(1));}}
+  finally{if(c!=null)c.close();}
+  return counts;
+ }
  public void markThreadRead(String address){ContentValues v=new ContentValues();v.put("read",1);if(getWritableDatabase().update("messages",v,"address=? AND type='in'",new String[]{address})>0)ConversationListCache.invalidateAll();}
  public void setThreadReadState(String address,boolean read){if(address==null||address.trim().isEmpty())return;ContentValues values=new ContentValues();values.put("read",read?1:0);if(getWritableDatabase().update("messages",values,"address=? AND type='in' AND trash=0",new String[]{address})>0)ConversationListCache.invalidateAll();}
  public void linkProviderMessage(long localId,long providerId){PROVIDER_SYNC_LOCK.lock();try{ContentValues v=new ContentValues();v.put("provider_id",providerId);getWritableDatabase().update("messages",v,"id=?",new String[]{String.valueOf(localId)});}finally{PROVIDER_SYNC_LOCK.unlock();}}

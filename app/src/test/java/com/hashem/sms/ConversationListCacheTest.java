@@ -54,6 +54,20 @@ public class ConversationListCacheTest {
     }
 
     @Test
+    public void countsOnlyUnreadIncomingMessagesPerConversation() {
+        db.addMessage("+967700000001", "incoming one", "in", "received");
+        db.addMessage("+967700000001", "incoming two", "in", "received");
+        db.addMessage("+967700000001", "outgoing", "out", "sent");
+        db.addMessage("+967700000002", "read before", "in", "received");
+        db.markThreadRead("+967700000002");
+        db.addMessage("+967700000002", "new unread", "in", "received");
+
+        java.util.Map<String, Integer> counts = db.unreadIncomingMessageCounts();
+        assertEquals(Integer.valueOf(2), counts.get("+967700000001"));
+        assertEquals(Integer.valueOf(1), counts.get("+967700000002"));
+    }
+
+    @Test
     public void keepsIndependentFilterSnapshotsAndReturnsDefensiveCopies() {
         ConversationListCache.put("all", rows("+491111111"));
         ConversationListCache.put("unread", rows("+492222222"));
