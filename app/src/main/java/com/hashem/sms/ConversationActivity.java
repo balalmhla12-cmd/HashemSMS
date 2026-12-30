@@ -1134,7 +1134,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     void showMessageDetails(ConversationMessage item){
         String direction="out".equals(item.type)?"صادرة":"واردة",status=displayStatus(item.status);
         if(status.isEmpty())status="غير معروفة";
-        new AlertDialog.Builder(this).setTitle("تفاصيل الرسالة").setMessage(direction+"\\n"+status+"\\n\\n"+item.body).setPositiveButton("إغلاق",null).show();
+        new AlertDialog.Builder(this).setTitle("تفاصيل الرسالة").setMessage(direction+"\n"+status+"\n\n"+item.body).setPositiveButton("إغلاق",null).show();
     }
 
     void showMessageMenu(View anchor,ConversationMessage item){
@@ -1257,7 +1257,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             Cursor cursor=null;
             try{
                 cursor=db.messagesByIds(ids);
-                while(cursor.moveToNext())body.append(cursor.getString(cursor.getColumnIndexOrThrow("body"))).append("\\n");
+                while(cursor.moveToNext())body.append(cursor.getString(cursor.getColumnIndexOrThrow("body"))).append("\n");
             }finally{if(cursor!=null)cursor.close();}
             String sharedBody=body.toString().trim();
             mainHandler.post(()->{
