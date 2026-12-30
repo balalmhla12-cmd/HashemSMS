@@ -265,6 +265,7 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         });
         messageAdapter=new ConversationAdapter();
         messages.setAdapter(messageAdapter);
+        installMessageRightSwipeDetails();
         messageTextScale=getSharedPreferences("hashem_ui",MODE_PRIVATE).getFloat("message_text_scale",1f);
         messageScaleDetector=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
             @Override public boolean onScale(android.view.ScaleGestureDetector detector){
@@ -830,16 +831,6 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
             h.selector.setOnClickListener(v->{if(actionMode!=null)toggleSelection(item.id);});
             View.OnLongClickListener longPress=v->{toggleSelection(item.id);return true;};
             View.OnClickListener tap=v->{if(actionMode!=null)toggleSelection(item.id);else showActions(item.id);};
-            final float[] messageTouchStart={0f,0f};
-            View.OnTouchListener detailsSwipe=(view,event)->{
-                if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){messageTouchStart[0]=event.getRawX();messageTouchStart[1]=event.getRawY();return false;}
-                if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP){
-                    float dx=event.getRawX()-messageTouchStart[0],dy=event.getRawY()-messageTouchStart[1];
-                    if(dx>UiResources.dp(ConversationActivity.this,64)&&dx>Math.abs(dy)*1.25f){showMessageDetails(item);return true;}
-                }
-                return false;
-            };
-            h.bubble.setOnTouchListener(detailsSwipe);h.body.setOnTouchListener(detailsSwipe);h.meta.setOnTouchListener(detailsSwipe);h.media.setOnTouchListener(detailsSwipe);
             h.bubble.setOnLongClickListener(longPress);h.body.setOnLongClickListener(longPress);h.meta.setOnLongClickListener(longPress);h.selector.setOnLongClickListener(longPress);
             h.bubble.setOnClickListener(tap);h.body.setOnClickListener(tap);h.meta.setOnClickListener(tap);
             h.copy.setOnClickListener(v->copyMessage(item));h.forward.setOnClickListener(v->forwardMessage(item));
@@ -1104,6 +1095,37 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 if(saved){Toast.makeText(this,"تم تحديث الرسالة وموعد إرسالها",Toast.LENGTH_SHORT).show();loadMessages(false);}
                 else Toast.makeText(this,"تعذّر تعديل الرسالة؛ ربما بدأ إرسالها بالفعل.",Toast.LENGTH_LONG).show();
             });
+        });
+    }
+
+    private void installMessageRightSwipeDetails(){
+        final float[] down={0f,0f};
+        final ConversationMessage[] target={null};
+        final boolean[] horizontalSwipe={false};
+        final int touchSlop=android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        messages.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener(){
+            @Override public boolean onInterceptTouchEvent(RecyclerView recycler,android.view.MotionEvent event){
+                if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
+                    down[0]=event.getX();down[1]=event.getY();horizontalSwipe[0]=false;target[0]=null;
+                    View child=recycler.findChildViewUnder(event.getX(),event.getY());
+                    if(child!=null){RecyclerView.ViewHolder holder=recycler.getChildViewHolder(child);int position=holder.getBindingAdapterPosition();
+                        if(holder instanceof MessageHolder&&position>=0&&position<messageAdapter.getCurrentList().size())target[0]=messageAdapter.getCurrentList().get(position);
+                    }
+                    return false;
+                }
+                if(event.getActionMasked()==android.view.MotionEvent.ACTION_MOVE&&target[0]!=null&&actionMode==null){
+                    float dx=event.getX()-down[0],dy=event.getY()-down[1];
+                    horizontalSwipe[0]=dx>Math.max(touchSlop,UiResources.dp(ConversationActivity.this,64))&&dx>Math.abs(dy)*1.25f;
+                    return horizontalSwipe[0];
+                }
+                return false;
+            }
+            @Override public void onTouchEvent(RecyclerView recycler,android.view.MotionEvent event){
+                if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP){
+                    if(horizontalSwipe[0]&&target[0]!=null)showMessageDetails(target[0]);
+                    target[0]=null;horizontalSwipe[0]=false;
+                }else if(event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){target[0]=null;horizontalSwipe[0]=false;}
+            }
         });
     }
 
