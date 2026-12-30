@@ -177,12 +177,6 @@ public final class SettingsActivity extends AppCompatActivity {
         row(R.string.settings_privacy, R.string.settings_privacy_desc, R.drawable.ic_block,
                 "الخصوصية الصلاحيات الأذونات الحماية قفل التطبيق إعدادات النظام", this::showPrivacySettings);
 
-        section(R.string.settings_backup, "النسخ الاحتياطي الاستعادة تصدير استيراد الرسائل المرفقات");
-        row(R.string.settings_backup, R.string.settings_backup_desc, R.drawable.ic_settings,
-                "النسخ الاحتياطي الاستعادة تصدير استيراد", this::showBackupStatus);
-        row(R.string.backup_manage, R.string.backup_manage_desc, R.drawable.ic_settings,
-                "إدارة النسخ الاحتياطي إنشاء استعادة تصدير استيراد", this::openBackupActivity);
-
         section(R.string.settings_about_section, "حول التطبيق المساعدة الملاحظات الإصدار");
         row(R.string.settings_about, R.string.settings_about_desc, R.drawable.ic_nav_messages,
                 "حول التطبيق الإصدار معلومات المساعدة الملاحظات", this::about);
@@ -198,9 +192,6 @@ public final class SettingsActivity extends AppCompatActivity {
 
     private void buildStatus() {
         LinearLayout card = card();
-        addStatus(card, R.drawable.ic_nav_messages, R.string.settings_default_sms, defaultStatus(),
-                "الرسائل الافتراضي", this::requestDefaultRole);
-        divider(card);
         addStatus(card, R.drawable.ic_block, R.string.settings_permissions, permissionStatus(),
                 "الصلاحيات الأذونات", this::openAppSettings);
         content.addView(card, margin(10));
@@ -602,10 +593,6 @@ public final class SettingsActivity extends AppCompatActivity {
         labels.addView(title);
         labels.addView(desc);
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView arrow = new ImageView(this);
-        arrow.setImageResource(R.drawable.ic_arrow_back);
-        arrow.setColorFilter(col(R.color.on_surface_variant));
-        card.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(v -> action.run());
@@ -633,10 +620,6 @@ public final class SettingsActivity extends AppCompatActivity {
         labels.addView(title);
         labels.addView(desc);
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView arrow = new ImageView(this);
-        arrow.setImageResource(R.drawable.ic_arrow_back);
-        arrow.setColorFilter(col(R.color.on_surface_variant));
-        card.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(v -> action.run());
