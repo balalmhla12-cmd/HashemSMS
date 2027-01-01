@@ -63,7 +63,7 @@ final class BulkSmsFlow {
     void begin() {
         step = 1;
         selectionMode = false;
-        contactsExpanded = false;
+        contactsExpanded = true;
         dragging = false;
         dragSelectValue = true;
         lastDragPosition = RecyclerView.NO_POSITION;
@@ -446,9 +446,12 @@ final class BulkSmsFlow {
             LinearLayout body = new LinearLayout(activity); body.setOrientation(LinearLayout.VERTICAL); body.setGravity(Gravity.CENTER);
             FrameLayout portrait = new FrameLayout(activity);
             portrait.setBackground(activity.rounded(UiResources.color(activity, R.color.avatar_container), 0, UiResources.dp(activity, 28)));
-            TextView initial = label((person[0] == null || person[0].trim().isEmpty()) ? "؟" : person[0].trim().substring(0, 1), 18, true);
-            initial.setGravity(Gravity.CENTER); initial.setTextColor(UiResources.color(activity, R.color.primary_variant));
-            portrait.addView(initial, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
+            ImageView personIcon = new ImageView(activity);
+            personIcon.setImageResource(R.drawable.ic_contact_person);
+            personIcon.setColorFilter(UiResources.color(activity, R.color.primary_variant));
+            int iconPadding = UiResources.dp(activity, 10);
+            personIcon.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
+            portrait.addView(personIcon, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
             body.addView(portrait, new LinearLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
             TextView name = label(person[0] == null || person[0].isEmpty() ? person[1] : person[0], 11, true);
             name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); name.setGravity(Gravity.CENTER);
@@ -482,7 +485,7 @@ final class BulkSmsFlow {
 
     FrameLayout avatar() {
         FrameLayout frame = new FrameLayout(activity); frame.setBackground(activity.rounded(UiResources.color(activity, R.color.avatar_container), 0, UiResources.dp(activity, 40)));
-        ImageView icon = new ImageView(activity); icon.setImageResource(R.drawable.ic_nav_contacts); icon.setColorFilter(UiResources.color(activity, R.color.primary_variant));
+        ImageView icon = new ImageView(activity); icon.setImageResource(R.drawable.ic_contact_person); icon.setColorFilter(UiResources.color(activity, R.color.primary_variant));
         int p = UiResources.dp(activity, 10); icon.setPadding(p, p, p, p); frame.addView(icon, new FrameLayout.LayoutParams(-1, -1)); return frame;
     }
 
@@ -630,7 +633,7 @@ final class BulkSmsFlow {
         }
         @Override public void onBindViewHolder(ContactHolder holder, int position) {
             String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(View.VISIBLE);
-            holder.itemView.setBackground(activity.rounded(UiResources.color(activity, isSelected(person) ? R.color.primary_container : R.color.card_surface), 0, UiResources.dp(activity, 14)));
+            holder.itemView.setBackgroundColor(UiResources.color(activity, R.color.card_surface));
             holder.itemView.setOnLongClickListener(v -> {
                 int adapterPosition = holder.getBindingAdapterPosition();
                 if (adapterPosition == RecyclerView.NO_POSITION) return true;
