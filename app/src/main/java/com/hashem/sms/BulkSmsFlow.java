@@ -283,8 +283,7 @@ final class BulkSmsFlow {
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 50));
         searchLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 6));
         flowRoot.addView(query, searchLp);
-        query.setVisibility(View.GONE);
-
+        query.setVisibility(View.VISIBLE);
 
         selectedPanel = new FrameLayout(activity); selectedPanel.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         LinearLayout selectedContent = new LinearLayout(activity); selectedContent.setOrientation(LinearLayout.VERTICAL); selectedContent.setPadding(UiResources.dp(activity, 12), UiResources.dp(activity, 8), UiResources.dp(activity, 12), UiResources.dp(activity, 6));
@@ -292,9 +291,9 @@ final class BulkSmsFlow {
         pickerCardTitle = label("اضغط هنا لاختيار المستلمين", 15, true); summary.addView(pickerCardTitle, new LinearLayout.LayoutParams(0, -2, 1));
         selectedCountLabel = label(selected.size() + " محددة", 13, true); selectedCountLabel.setTextColor(UiResources.color(activity, R.color.primary_variant));
         summary.addView(selectedCountLabel); selectedContent.addView(summary);
-        ScrollView chipScroll = new ScrollView(activity); chipScroll.setVerticalScrollBarEnabled(true);
-        selectedPreview = new LinearLayout(activity); selectedPreview.setOrientation(LinearLayout.VERTICAL); selectedPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); chipScroll.addView(selectedPreview);
-        selectedContent.addView(chipScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 48)));
+        HorizontalScrollView chipScroll = new HorizontalScrollView(activity); chipScroll.setHorizontalScrollBarEnabled(false); chipScroll.setFillViewport(false);
+        selectedPreview = new LinearLayout(activity); selectedPreview.setOrientation(LinearLayout.HORIZONTAL); selectedPreview.setGravity(Gravity.CENTER_VERTICAL); selectedPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); chipScroll.addView(selectedPreview);
+        selectedContent.addView(chipScroll, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 58)));
         selectedPanel.addView(selectedContent, new FrameLayout.LayoutParams(-1, -1));
         selectedPanel.setClickable(true);
         selectedPanel.setFocusable(true);
@@ -308,13 +307,13 @@ final class BulkSmsFlow {
         allButton.setOnClickListener(v -> toggleAllVisible());
         TextView contactsTitle = label("جهات الاتصال", 14, true); listHeading.addView(contactsTitle, new LinearLayout.LayoutParams(0, UiResources.dp(activity, 34), 1)); listHeading.addView(allButton);
         LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 34)); headingLp.setMargins(UiResources.dp(activity, 18), 0, UiResources.dp(activity, 18), 0); flowRoot.addView(listHeading, headingLp);
-        listHeading.setVisibility(View.GONE);
+        listHeading.setVisibility(View.VISIBLE);
 
         recycler = new AccessibleRecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
         adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         recycler.setClipToPadding(false); recycler.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 4), UiResources.dp(activity, 8), UiResources.dp(activity, 4));
         LinearLayout.LayoutParams recyclerLp = new LinearLayout.LayoutParams(-1, 0, 1); recyclerLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 8)); flowRoot.addView(recycler, recyclerLp);
-        recycler.setVisibility(View.GONE);
+        recycler.setVisibility(View.VISIBLE);
         applyFilter("");
         query.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
@@ -338,9 +337,9 @@ final class BulkSmsFlow {
         contactsExpanded = !contactsExpanded;
         if (pickerCardTitle != null)
             pickerCardTitle.setText(contactsExpanded ? "جهات الاتصال المحددة" : "اضغط هنا لاختيار المستلمين");
-        if (query != null) query.setVisibility(contactsExpanded ? View.VISIBLE : View.GONE);
-        if (pickerListHeading != null) pickerListHeading.setVisibility(contactsExpanded ? View.VISIBLE : View.GONE);
-        if (recycler != null) recycler.setVisibility(contactsExpanded && !visibleContacts.isEmpty() ? View.VISIBLE : View.GONE);
+        if (query != null) query.setVisibility(View.VISIBLE);
+        if (pickerListHeading != null) pickerListHeading.setVisibility(View.VISIBLE);
+        if (recycler != null) recycler.setVisibility(visibleContacts.isEmpty() ? View.GONE : View.VISIBLE);
         if (contactState != null) {
             boolean needsPermission = activity.checkSelfPermission("android.permission.READ_CONTACTS")
                     != android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -405,7 +404,7 @@ final class BulkSmsFlow {
             }
         });
         diff.dispatchUpdatesTo(adapter);
-        if (recycler != null) recycler.setVisibility(contactsExpanded && !visibleContacts.isEmpty() ? View.VISIBLE : View.GONE);
+        if (recycler != null) recycler.setVisibility(visibleContacts.isEmpty() ? View.GONE : View.VISIBLE);
         if (contactState != null) {
             boolean noMatches = visibleContacts.isEmpty();
             contactState.setText(contacts.isEmpty() ? "لا توجد جهات اتصال بأرقام هاتف" : "لا توجد جهات اتصال مطابقة");
@@ -450,7 +449,7 @@ final class BulkSmsFlow {
         }
         if (selectedPreview.getParent() instanceof View) {
             View scrollContainer = (View) selectedPreview.getParent();
-            scrollContainer.post(() -> scrollContainer.scrollTo(0, selectedPreview.getHeight()));
+            scrollContainer.post(() -> scrollContainer.scrollTo(selectedPreview.getWidth(), 0));
         }
         persistSelectedDraft();
     }
@@ -615,7 +614,7 @@ final class BulkSmsFlow {
             return new ContactHolder(row, name, number, check);
         }
         @Override public void onBindViewHolder(ContactHolder holder, int position) {
-            String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(selectionMode ? View.VISIBLE : View.INVISIBLE);
+            String[] person = visibleContacts.get(position); holder.name.setText(person[0].isEmpty() ? "جهة اتصال" : person[0]); holder.number.setText(person[1]); holder.check.setChecked(isSelected(person)); holder.check.setVisibility(View.VISIBLE);
             holder.itemView.setBackground(activity.rounded(UiResources.color(activity, isSelected(person) ? R.color.primary_container : R.color.card_surface), 0, UiResources.dp(activity, 14)));
             holder.itemView.setOnLongClickListener(v -> {
                 int adapterPosition = holder.getBindingAdapterPosition();
