@@ -312,6 +312,24 @@ final class BulkSmsFlow {
         recycler = new AccessibleRecyclerView(activity); recycler.setLayoutManager(new LinearLayoutManager(activity));
         adapter = new ContactAdapter(); recycler.setAdapter(adapter); recycler.setBackground(activity.rounded(UiResources.color(activity, R.color.card_surface), UiResources.color(activity, R.color.card_stroke), UiResources.dp(activity, 20)));
         recycler.setClipToPadding(false); recycler.setPadding(UiResources.dp(activity, 8), UiResources.dp(activity, 4), UiResources.dp(activity, 8), UiResources.dp(activity, 4));
+        recycler.addItemDecoration(new RecyclerView.ItemDecoration() {
+            private final android.graphics.Paint dividerPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            {
+                dividerPaint.setColor(UiResources.color(activity, R.color.card_stroke));
+                dividerPaint.setStrokeWidth(Math.max(1, UiResources.dp(activity, 1)));
+            }
+            @Override public void onDraw(android.graphics.Canvas canvas, RecyclerView parent, RecyclerView.State state) {
+                int left = UiResources.dp(activity, 18);
+                int right = parent.getWidth() - UiResources.dp(activity, 18);
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View child = parent.getChildAt(i);
+                    if (parent.getChildAdapterPosition(child) < state.getItemCount() - 1) {
+                        float y = child.getBottom();
+                        canvas.drawLine(left, y, right, y, dividerPaint);
+                    }
+                }
+            }
+        });
         LinearLayout.LayoutParams recyclerLp = new LinearLayout.LayoutParams(-1, 0, 1); recyclerLp.setMargins(UiResources.dp(activity, 16), 0, UiResources.dp(activity, 16), UiResources.dp(activity, 8)); flowRoot.addView(recycler, recyclerLp);
         recycler.setVisibility(View.VISIBLE);
         applyFilter("");
