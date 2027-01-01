@@ -334,18 +334,18 @@ final class BulkSmsFlow {
     }
 
     void toggleContactsPicker() {
-        contactsExpanded = !contactsExpanded;
-        if (pickerCardTitle != null)
-            pickerCardTitle.setText(contactsExpanded ? "جهات الاتصال المحددة" : "اضغط هنا لاختيار المستلمين");
+        // Keep the recipient picker expanded to match the reference layout.
+        contactsExpanded = true;
+        if (pickerCardTitle != null) pickerCardTitle.setText("جهات الاتصال المحددة");
         if (query != null) query.setVisibility(View.VISIBLE);
         if (pickerListHeading != null) pickerListHeading.setVisibility(View.VISIBLE);
         if (recycler != null) recycler.setVisibility(visibleContacts.isEmpty() ? View.GONE : View.VISIBLE);
         if (contactState != null) {
             boolean needsPermission = activity.checkSelfPermission("android.permission.READ_CONTACTS")
                     != android.content.pm.PackageManager.PERMISSION_GRANTED;
-            contactState.setVisibility(contactsExpanded && (needsPermission || visibleContacts.isEmpty()) ? View.VISIBLE : View.GONE);
+            contactState.setVisibility(needsPermission || visibleContacts.isEmpty() ? View.VISIBLE : View.GONE);
         }
-        if (contactsExpanded && activity.checkSelfPermission("android.permission.READ_CONTACTS")
+        if (activity.checkSelfPermission("android.permission.READ_CONTACTS")
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) requestBulkContactsPermission();
     }
 
