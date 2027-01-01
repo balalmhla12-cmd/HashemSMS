@@ -214,7 +214,7 @@ final class HashemUi implements Application.ActivityLifecycleCallbacks {
             button.setStateListAnimator(null);
 
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    dp(154), dp(48), Gravity.BOTTOM | Gravity.END);
+                    dp(154), dp(48), Gravity.BOTTOM | Gravity.RIGHT);
             params.setMargins(dp(12), 0, dp(16), dp(8));
             main.contentHost.addView(button, params);
 
