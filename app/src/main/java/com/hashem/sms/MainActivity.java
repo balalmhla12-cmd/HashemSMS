@@ -74,7 +74,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
   LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);tabs.setGravity(Gravity.CENTER_VERTICAL);tabs.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);filterTabsRow=tabs;
   filtersScroll=new HorizontalScrollView(this);filtersScroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);filtersScroll.setHorizontalScrollBarEnabled(false);filtersScroll.setClipToPadding(false);filtersScroll.setFillViewport(true);filtersScroll.addView(tabs,new HorizontalScrollView.LayoutParams(-1,-1));rebuildFilterTabs();
   
-  mainFilterBar=new LinearLayout(this);LinearLayout filterBar=mainFilterBar;filterBar.setTag("main_filter_bar");filterBar.setOrientation(LinearLayout.VERTICAL);filterBar.setGravity(Gravity.CENTER_VERTICAL);filterBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);filterBar.setPadding(UiResources.dp(this,8),UiResources.dp(this,4),UiResources.dp(this,8),UiResources.dp(this,5));filterBar.setBackground(rounded(UiResources.color(this,R.color.surface_variant),0,UiResources.dp(this,16)));
+  mainFilterBar=new LinearLayout(this);LinearLayout filterBar=mainFilterBar;filterBar.setTag("main_filter_bar");filterBar.setOrientation(LinearLayout.HORIZONTAL);filterBar.setGravity(Gravity.CENTER_VERTICAL);filterBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);filterBar.setPadding(UiResources.dp(this,8),UiResources.dp(this,5),UiResources.dp(this,8),UiResources.dp(this,5));filterBar.setBackground(rounded(UiResources.color(this,R.color.surface_variant),0,UiResources.dp(this,16)));
   tabOrderLockButton=new ImageButton(this);
   tabOrderLockButton.setImageResource(tabOrderLocked?R.drawable.ic_lock:R.drawable.ic_lock_open);
   tabOrderLockButton.setContentDescription(tabOrderLocked?"فتح ترتيب التبويبات":"قفل ترتيب التبويبات");
@@ -96,17 +96,20 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
   tabOrderResetLabel.setGravity(Gravity.CENTER);
   tabOrderControls=new LinearLayout(this);
   tabOrderControls.setOrientation(LinearLayout.VERTICAL);
-  tabOrderControls.setGravity(Gravity.CENTER);
+  tabOrderControls.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
   tabOrderControls.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  tabOrderControls.setPadding(0,UiResources.dp(this,2),0,0);
   tabOrderLockButton.setPadding(0,0,0,0);
-  tabOrderControls.addView(tabOrderLockButton,new LinearLayout.LayoutParams(UiResources.dp(this,22),UiResources.dp(this,20)));
+  tabOrderControls.addView(tabOrderLockButton,new LinearLayout.LayoutParams(UiResources.dp(this,18),UiResources.dp(this,16)));
   tabOrderResetButton.setPadding(0,0,0,0);
-  tabOrderControls.addView(tabOrderResetButton,new LinearLayout.LayoutParams(UiResources.dp(this,16),UiResources.dp(this,16)));
+  tabOrderControls.addView(tabOrderResetButton,new LinearLayout.LayoutParams(UiResources.dp(this,13),UiResources.dp(this,13)));
   tabOrderResetLabel.setVisibility(View.GONE);
   tabOrderControls.setVisibility(View.GONE);
-  filterBar.addView(tabOrderControls,new LinearLayout.LayoutParams(-1,UiResources.dp(this,38)));
+  LinearLayout.LayoutParams controlsLp=new LinearLayout.LayoutParams(UiResources.dp(this,22),UiResources.dp(this,40));
+  controlsLp.setMarginEnd(UiResources.dp(this,4));
+  filterBar.addView(tabOrderControls,controlsLp);
   updateTabOrderLockButton();
-  LinearLayout.LayoutParams tabsLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,40));filterBar.addView(filtersScroll,tabsLp);root.addView(filterBar,new LinearLayout.LayoutParams(-1,-2));filtersScroll.post(()->filtersScroll.fullScroll(View.FOCUS_RIGHT));
+  LinearLayout.LayoutParams tabsLp=new LinearLayout.LayoutParams(0,UiResources.dp(this,40),1f);filterBar.addView(filtersScroll,tabsLp);root.addView(filterBar,new LinearLayout.LayoutParams(-1,-2));filtersScroll.post(()->filtersScroll.fullScroll(View.FOCUS_RIGHT));
   buildConversationSelectionBar();
 
   list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);otherScroll=new ScrollView(this);otherScroll.setFillViewport(true);otherScroll.addView(list);contentHost=new FrameLayout(this);contentHost.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);contentHost.addView(otherScroll,new FrameLayout.LayoutParams(-1,-1));
@@ -195,7 +198,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity{
  }
  void saveTabOrder(LinearLayout row){StringBuilder order=new StringBuilder();for(int i=0;i<row.getChildCount();i++){Object tag=row.getChildAt(i).getTag();if(tag==null)continue;if(order.length()>0)order.append(',');order.append(tag.toString());}getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().putString("order",order.toString()).apply();}
  void updateTabOrderLockButton(){if(tabOrderLockButton==null)return;tabOrderLockButton.setImageResource(tabOrderLocked?R.drawable.ic_lock:R.drawable.ic_lock_open);tabOrderLockButton.setContentDescription(tabOrderLocked?"فتح ترتيب التبويبات":"قفل ترتيب التبويبات");tabOrderLockButton.setColorFilter(UiResources.color(this,tabOrderLocked?R.color.primary_variant:R.color.on_surface));tabOrderLockButton.setBackgroundColor(android.graphics.Color.TRANSPARENT);updateTabOrderResetVisibility();}
-  void updateTabOrderResetVisibility(){boolean show=tabLockButtonTemporarilyVisible&&filtersScroll!=null&&filtersScroll.getVisibility()==View.VISIBLE;if(tabOrderControls!=null)tabOrderControls.setVisibility(show?View.VISIBLE:View.GONE);if(tabOrderResetButton!=null)tabOrderResetButton.setVisibility(show&&!tabOrderLocked?View.VISIBLE:View.GONE);if(tabOrderResetLabel!=null)tabOrderResetLabel.setVisibility(View.GONE);}
+  void updateTabOrderResetVisibility(){boolean show=tabLockButtonTemporarilyVisible&&filtersScroll!=null&&filtersScroll.getVisibility()==View.VISIBLE;if(tabOrderControls!=null)tabOrderControls.setVisibility(show?View.VISIBLE:View.INVISIBLE);if(tabOrderResetButton!=null)tabOrderResetButton.setVisibility(show&&!tabOrderLocked?View.VISIBLE:View.GONE);if(tabOrderResetLabel!=null)tabOrderResetLabel.setVisibility(View.GONE);}
   void resetTabOrderToDefault(){if(tabOrderLocked)return;getSharedPreferences("main_tab_preferences",MODE_PRIVATE).edit().remove("order").remove("hidden").apply();rebuildFilterTabs();updateFilterTabs();filtersScroll.post(()->filtersScroll.fullScroll(View.FOCUS_RIGHT));}
  void showTabOrderLockTemporarily(){if(tabOrderLockButton==null||filtersScroll==null||filtersScroll.getVisibility()!=View.VISIBLE)return;tabLockButtonTemporarilyVisible=true;tabOrderLockButton.setVisibility(View.VISIBLE);updateTabOrderResetVisibility();tabLockVisibilityHandler.removeCallbacks(hideTabLockRunnable);tabLockVisibilityHandler.postDelayed(hideTabLockRunnable,60L*1000L);}
  void installTabDragHandlers(Button tab,LinearLayout row){
