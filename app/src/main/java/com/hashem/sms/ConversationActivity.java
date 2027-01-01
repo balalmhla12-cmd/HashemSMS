@@ -711,6 +711,14 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 firstMessageLoad=false;
                 messageAdapter.submitList(result,()->{
                     if(messages==null||generation!=loadGeneration.get())return;
+                    if(getIntent().getBooleanExtra("retry_latest_failed_from_list",false)){
+                        getIntent().removeExtra("retry_latest_failed_from_list");
+                        ConversationMessage retryTarget=null;
+                        for(ConversationMessage candidate:result){
+                            if(candidate!=null&&candidate.id==latestFailedMessageId){retryTarget=candidate;break;}
+                        }
+                        if(retryTarget!=null)confirmRetryLatestFailed(retryTarget);
+                    }
                     pruneSelection(selected,loadedMessageIds);
                     if(selected.isEmpty()&&actionMode!=null){
                         loadingOlderPage=false;
