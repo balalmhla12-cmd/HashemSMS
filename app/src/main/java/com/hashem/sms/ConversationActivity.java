@@ -342,15 +342,15 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
                 updateConversationJumpButton();
             }
         });
-        LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerRow.setPadding(UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5));
+        LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);composerRow.setPadding(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4));
+        LinearLayout composerField=new LinearLayout(this);composerField.setGravity(Gravity.CENTER_VERTICAL);composerField.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composerField.setMinimumHeight(UiResources.dp(this,66));composerField.setPadding(UiResources.dp(this,5),UiResources.dp(this,4),UiResources.dp(this,5),UiResources.dp(this,4));composerField.setBackground(rounded(UiResources.color(ConversationActivity.this,R.color.surface_variant),UiResources.color(ConversationActivity.this,R.color.search_border),22));LinearLayout.LayoutParams composerFieldLp=new LinearLayout.LayoutParams(0,UiResources.dp(this,66),1);composerFieldLp.setMargins(0,0,UiResources.dp(this,5),0);composerRow.addView(composerField,composerFieldLp);
+        composer=new EditText(this);composer.setHint("رسالة نصية");composer.setTextSize(16);composer.setMinLines(1);composer.setMaxLines(4);composer.setMinimumHeight(UiResources.dp(this,44));composer.setMaxHeight(UiResources.dp(this,82));composer.setVerticalScrollBarEnabled(true);composer.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);composer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);composer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composer.setTextDirection(View.TEXT_DIRECTION_RTL);composer.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);composer.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);composer.setPadding(UiResources.dp(this,8),UiResources.dp(this,5),UiResources.dp(this,8),UiResources.dp(this,5));composer.setTextColor(UiResources.color(this,R.color.on_surface));composer.setHintTextColor(UiResources.color(this,R.color.on_surface_variant));composer.setBackgroundColor(android.graphics.Color.TRANSPARENT);composerField.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
+        ImageButton emoji=iconActionButton(R.drawable.ic_emoji,"إدراج رمز تعبيري",false);emoji.setOnClickListener(v->showEmojiPicker());LinearLayout.LayoutParams emojiLp=new LinearLayout.LayoutParams(UiResources.dp(this,29),UiResources.dp(this,30));emojiLp.setMargins(UiResources.dp(this,1),0,UiResources.dp(this,1),0);composerField.addView(emoji,emojiLp);
         LinearLayout leftTools=new LinearLayout(this);leftTools.setOrientation(LinearLayout.VERTICAL);leftTools.setGravity(Gravity.CENTER);leftTools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton attachment=iconActionButton(R.drawable.ic_add,"المرفقات",true);attachment.setScaleType(ImageView.ScaleType.CENTER_INSIDE);attachment.setPadding(UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5),UiResources.dp(this,5));leftTools.addView(attachment,new LinearLayout.LayoutParams(UiResources.dp(this,34),UiResources.dp(this,36)));
-        ImageButton quickReplies=new ImageButton(this);quickReplies.setImageResource(R.drawable.ic_quick_reply);quickReplies.setContentDescription("الردود السريعة");quickReplies.setScaleType(ImageView.ScaleType.CENTER_INSIDE);quickReplies.setColorFilter(UiResources.color(this,R.color.on_primary));quickReplies.setBackground(rounded(UiResources.color(this,R.color.primary),0,18));quickReplies.setOnClickListener(v->showQuickReplies());LinearLayout.LayoutParams quickRepliesLp=new LinearLayout.LayoutParams(UiResources.dp(this,34),UiResources.dp(this,36));quickRepliesLp.topMargin=UiResources.dp(this,6);leftTools.addView(quickReplies,quickRepliesLp);
-        composerRow.addView(leftTools,new LinearLayout.LayoutParams(UiResources.dp(this,48),-2));
-        LinearLayout composerField=new LinearLayout(this);composerField.setGravity(Gravity.CENTER_VERTICAL);composerField.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composerField.setMinimumHeight(UiResources.dp(this,82));composerField.setPadding(UiResources.dp(this,8),UiResources.dp(this,6),UiResources.dp(this,8),UiResources.dp(this,6));composerField.setBackground(rounded(UiResources.color(ConversationActivity.this,R.color.surface_variant),UiResources.color(ConversationActivity.this,R.color.search_border),26));LinearLayout.LayoutParams composerFieldLp=new LinearLayout.LayoutParams(0,-2,1);composerFieldLp.setMargins(UiResources.dp(this,6),0,UiResources.dp(this,6),0);composerRow.addView(composerField,composerFieldLp);
-        composer=new EditText(this);composer.setHint("رسالة نصية");composer.setTextSize(17);composer.setMinLines(2);composer.setMaxLines(5);composer.setMinimumHeight(UiResources.dp(this,56));composer.setMaxHeight(UiResources.dp(this,104));composer.setVerticalScrollBarEnabled(true);composer.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);composer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);composer.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);composer.setTextDirection(View.TEXT_DIRECTION_RTL);composer.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);composer.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);composer.setPadding(UiResources.dp(this,10),UiResources.dp(this,8),UiResources.dp(this,10),UiResources.dp(this,8));composer.setTextColor(UiResources.color(this,R.color.on_surface));composer.setHintTextColor(UiResources.color(this,R.color.on_surface_variant));composer.setBackgroundColor(android.graphics.Color.TRANSPARENT);composerField.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        ImageButton emoji=iconActionButton(R.drawable.ic_emoji,"إدراج رمز تعبيري",false);emoji.setOnClickListener(v->showEmojiPicker());LinearLayout.LayoutParams emojiLp=new LinearLayout.LayoutParams(UiResources.dp(this,32),UiResources.dp(this,34));emojiLp.setMargins(UiResources.dp(this,2),0,UiResources.dp(this,2),0);composerField.addView(emoji,emojiLp);
-        LinearLayout simButtons=new LinearLayout(this);simButtons.setOrientation(LinearLayout.VERTICAL);simButtons.setGravity(Gravity.CENTER);simButtons.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);LinearLayout.LayoutParams simButtonsLp=new LinearLayout.LayoutParams(UiResources.dp(this,56),-2);simButtonsLp.leftMargin=UiResources.dp(this,2);composerRow.addView(simButtons,simButtonsLp);refreshSimSendButtons(simButtons);
+        ImageButton attachment=iconActionButton(R.drawable.ic_add,"المرفقات",true);attachment.setScaleType(ImageView.ScaleType.CENTER_INSIDE);attachment.setPadding(UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4),UiResources.dp(this,4));leftTools.addView(attachment,new LinearLayout.LayoutParams(UiResources.dp(this,27),UiResources.dp(this,27)));
+        ImageButton quickReplies=new ImageButton(this);quickReplies.setImageResource(R.drawable.ic_quick_reply);quickReplies.setContentDescription("الردود السريعة");quickReplies.setScaleType(ImageView.ScaleType.CENTER_INSIDE);quickReplies.setColorFilter(UiResources.color(this,R.color.on_primary));quickReplies.setBackground(rounded(UiResources.color(this,R.color.primary),0,16));quickReplies.setOnClickListener(v->showQuickReplies());LinearLayout.LayoutParams quickRepliesLp=new LinearLayout.LayoutParams(UiResources.dp(this,27),UiResources.dp(this,27));quickRepliesLp.topMargin=UiResources.dp(this,2);leftTools.addView(quickReplies,quickRepliesLp);
+        composerField.addView(leftTools,new LinearLayout.LayoutParams(UiResources.dp(this,30),-2));
+        LinearLayout simButtons=new LinearLayout(this);simButtons.setOrientation(LinearLayout.VERTICAL);simButtons.setGravity(Gravity.CENTER);simButtons.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);simButtons.setPadding(UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3));simButtons.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.search_border),20));LinearLayout.LayoutParams simButtonsLp=new LinearLayout.LayoutParams(UiResources.dp(this,66),UiResources.dp(this,66));composerRow.addView(simButtons,simButtonsLp);refreshSimSendButtons(simButtons);
         composer.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){attachment.setImageResource(s.length()==0?R.drawable.ic_add:android.R.drawable.ic_menu_close_clear_cancel);attachment.setContentDescription(s.length()==0?"المرفقات":"مسح النص");attachment.setPadding(UiResources.dp(ConversationActivity.this,s.length()==0?7:9),UiResources.dp(ConversationActivity.this,8),UiResources.dp(ConversationActivity.this,s.length()==0?7:9),UiResources.dp(ConversationActivity.this,8));}public void afterTextChanged(Editable e){}});
         attachment.setOnClickListener(v->{if(composer.length()>0){composer.setText("");return;}showAttachmentMenu(v);});
         attachmentPreview=new LinearLayout(this);attachmentPreview.setGravity(Gravity.CENTER_VERTICAL);attachmentPreview.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);attachmentPreview.setPadding(UiResources.dp(this,8),UiResources.dp(this,6),UiResources.dp(this,8),UiResources.dp(this,6));attachmentPreview.setVisibility(View.GONE);attachmentPreview.setBackground(rounded(UiResources.color(this,R.color.card_surface),UiResources.color(this,R.color.card_stroke),16));attachmentPreviewImage=new ImageView(this);attachmentPreviewImage.setScaleType(ImageView.ScaleType.CENTER_CROP);attachmentPreview.addView(attachmentPreviewImage,new LinearLayout.LayoutParams(UiResources.dp(this,64),UiResources.dp(this,64)));attachmentPreviewLabel=tv("صورة مرفقة",13);attachmentPreview.addView(attachmentPreviewLabel,new LinearLayout.LayoutParams(0,-2,1));Button removeAttachment=actionButton("إزالة",false);removeAttachment.setOnClickListener(v->clearPendingImage());attachmentPreview.addView(removeAttachment);LinearLayout.LayoutParams previewLp=new LinearLayout.LayoutParams(-1,-2);previewLp.bottomMargin=UiResources.dp(this,6);root.addView(attachmentPreview,previewLp);
@@ -361,17 +361,19 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
     @android.annotation.SuppressLint("MissingPermission")
     private void refreshSimSendButtons(LinearLayout container){
         container.removeAllViews();
-        simSelectorButton=actionButton("SIM",true);
-        simSelectorButton.setTextSize(12);simSelectorButton.setMinHeight(0);simSelectorButton.setMinimumHeight(0);simSelectorButton.setPadding(UiResources.dp(this,4),UiResources.dp(this,2),UiResources.dp(this,4),UiResources.dp(this,2));
-        simSelectorButton.setSingleLine(true);
-        simSelectorButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_sim_card,0,0,0);
-        simSelectorButton.setCompoundDrawablePadding(UiResources.dp(this,5));
+        int buttonBackground=UiResources.color(this,R.color.primary_container);
+        int buttonStroke=UiResources.color(this,R.color.search_border);
+        simSelectorButton=actionButton("سبافون",false);
+        simSelectorButton.setTextSize(11);simSelectorButton.setTypeface(Typeface.DEFAULT,Typeface.BOLD);simSelectorButton.setGravity(Gravity.CENTER);
+        simSelectorButton.setMinHeight(0);simSelectorButton.setMinimumHeight(0);simSelectorButton.setPadding(UiResources.dp(this,2),0,UiResources.dp(this,2),0);
+        simSelectorButton.setSingleLine(true);simSelectorButton.setBackground(rounded(buttonBackground,buttonStroke,16));
         simSelectorButton.setOnClickListener(v->switchToNextSim());
         simSelectorButton.setOnLongClickListener(v->{openSimPicker();return true;});
-        container.addView(simSelectorButton,new LinearLayout.LayoutParams(-1,UiResources.dp(this,32)));
-        ImageButton send=iconActionButton(R.drawable.ic_send,"إرسال الرسالة",true);
-        send.setOnClickListener(v->send());
-        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,UiResources.dp(this,32));sendLp.topMargin=UiResources.dp(this,4);
+        container.addView(simSelectorButton,new LinearLayout.LayoutParams(-1,0,1));
+        ImageButton send=iconActionButton(R.drawable.ic_send,"إرسال الرسالة",false);
+        send.setColorFilter(UiResources.color(this,R.color.primary_variant));send.setPadding(UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3),UiResources.dp(this,3));
+        send.setBackground(rounded(buttonBackground,buttonStroke,16));send.setOnClickListener(v->send());
+        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,0,1);sendLp.topMargin=UiResources.dp(this,2);
         container.addView(send,sendLp);
         refreshSimSelectorLabel();
     }
@@ -417,32 +419,10 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         refreshSimSelectorLabel();
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
     private void refreshSimSelectorLabel(){
         if(simSelectorButton==null)return;
-        simSelectorButton.setContentDescription(getString(R.string.settings_sim));
-        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){
-            simSelectorButton.setText(R.string.conversation_sim_label);return;
-        }
-        android.content.SharedPreferences prefs=getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE);
-        int saved=SimPreferenceKey.readSubscriptionId(prefs,address,-2);
-        if(saved==-2){
-            DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
-            if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setText(R.string.conversation_sim_default);return;}
-            if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setText(R.string.conversation_sim_label);return;}
-            saved=deviceDefault.subscriptionId;
-        }
-        if(saved==-1){simSelectorButton.setText(R.string.conversation_sim_default);return;}
-        if(saved<0){simSelectorButton.setText(R.string.conversation_sim_unknown);return;}
-        try{
-            java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
-            if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){
-                CharSequence display=info.getDisplayName();
-                simSelectorButton.setText(localizedSimLabel(display==null?"":display.toString(),info.getSimSlotIndex()));
-                return;
-            }
-            simSelectorButton.setText(R.string.conversation_sim_unknown);
-        }catch(RuntimeException e){simSelectorButton.setText(R.string.conversation_sim_label);}
+        simSelectorButton.setText("سبافون");
+        simSelectorButton.setContentDescription("سبافون؛ اضغط للتبديل بين شرائح الإرسال، واضغط مطولاً لاختيار الشريحة.");
     }
 
     private String localizedSimLabel(String raw,int slot){
