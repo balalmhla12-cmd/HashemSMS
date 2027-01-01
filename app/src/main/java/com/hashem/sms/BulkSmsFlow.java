@@ -442,10 +442,25 @@ final class BulkSmsFlow {
         if (selectedPreview == null) return;
         selectedPreview.removeAllViews();
         for (String[] person : selected.values()) {
-            LinearLayout item = new LinearLayout(activity); item.setGravity(Gravity.CENTER_VERTICAL); item.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            TextView name = label(person[0].isEmpty() ? person[1] : person[0], 12, true); name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); item.addView(name);
+            FrameLayout item = new FrameLayout(activity);
+            LinearLayout body = new LinearLayout(activity); body.setOrientation(LinearLayout.VERTICAL); body.setGravity(Gravity.CENTER);
+            FrameLayout portrait = new FrameLayout(activity);
+            portrait.setBackground(activity.rounded(UiResources.color(activity, R.color.avatar_container), 0, UiResources.dp(activity, 28)));
+            TextView initial = label((person[0] == null || person[0].trim().isEmpty()) ? "؟" : person[0].trim().substring(0, 1), 18, true);
+            initial.setGravity(Gravity.CENTER); initial.setTextColor(UiResources.color(activity, R.color.primary_variant));
+            portrait.addView(initial, new FrameLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
+            body.addView(portrait, new LinearLayout.LayoutParams(UiResources.dp(activity, 48), UiResources.dp(activity, 48)));
+            TextView name = label(person[0] == null || person[0].isEmpty() ? person[1] : person[0], 11, true);
+            name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); name.setGravity(Gravity.CENTER);
+            body.addView(name, new LinearLayout.LayoutParams(UiResources.dp(activity, 68), UiResources.dp(activity, 22)));
+            item.addView(body, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            TextView remove = label("×", 16, true); remove.setTextColor(0xFFFFFFFF); remove.setGravity(Gravity.CENTER);
+            remove.setBackground(activity.rounded(0xFFE53945, 0, UiResources.dp(activity, 12)));
+            item.addView(remove, new FrameLayout.LayoutParams(UiResources.dp(activity, 22), UiResources.dp(activity, 22), Gravity.TOP | Gravity.END));
             item.setOnClickListener(v -> { BulkRecipientIdentity.remove(selected, person[1]); if (adapter != null && !visibleContacts.isEmpty()) adapter.notifyItemRangeChanged(0, visibleContacts.size()); updateSelectedPreview(); updateFooter(); });
-            selectedPreview.addView(item, new LinearLayout.LayoutParams(-1, UiResources.dp(activity, 25)));
+            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(UiResources.dp(activity, 76), UiResources.dp(activity, 70));
+            chipLp.setMargins(UiResources.dp(activity, 3), 0, UiResources.dp(activity, 3), 0);
+            selectedPreview.addView(item, chipLp);
         }
         if (selectedPreview.getParent() instanceof View) {
             View scrollContainer = (View) selectedPreview.getParent();
