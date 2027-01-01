@@ -419,10 +419,32 @@ public class ConversationActivity extends androidx.appcompat.app.AppCompatActivi
         refreshSimSelectorLabel();
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     private void refreshSimSelectorLabel(){
         if(simSelectorButton==null)return;
         simSelectorButton.setText("سبافون");
-        simSelectorButton.setContentDescription("سبافون؛ اضغط للتبديل بين شرائح الإرسال، واضغط مطولاً لاختيار الشريحة.");
+        if(checkSelfPermission("android.permission.READ_PHONE_STATE")!=PackageManager.PERMISSION_GRANTED){
+            simSelectorButton.setContentDescription(getString(R.string.conversation_sim_label));return;
+        }
+        android.content.SharedPreferences prefs=getSharedPreferences(SimPreferenceStore.PREFERENCES_NAME,MODE_PRIVATE);
+        int saved=SimPreferenceKey.readSubscriptionId(prefs,address,-2);
+        if(saved==-2){
+            DefaultSimPreferenceStore.Result deviceDefault=DefaultSimPreferenceStore.resolve(this,prefs);
+            if(deviceDefault.state==DefaultSimPreferenceStore.State.SYSTEM_DEFAULT){simSelectorButton.setContentDescription(getString(R.string.conversation_sim_default));return;}
+            if(deviceDefault.state!=DefaultSimPreferenceStore.State.AVAILABLE){simSelectorButton.setContentDescription(getString(R.string.conversation_sim_label));return;}
+            saved=deviceDefault.subscriptionId;
+        }
+        if(saved==-1){simSelectorButton.setContentDescription(getString(R.string.conversation_sim_default));return;}
+        if(saved<0){simSelectorButton.setContentDescription(getString(R.string.conversation_sim_unknown));return;}
+        try{
+            java.util.List<android.telephony.SubscriptionInfo> active=android.telephony.SubscriptionManager.from(this).getActiveSubscriptionInfoList();
+            if(active!=null)for(android.telephony.SubscriptionInfo info:active)if(info.getSubscriptionId()==saved){
+                CharSequence display=info.getDisplayName();
+                simSelectorButton.setContentDescription(localizedSimLabel(display==null?"":display.toString(),info.getSimSlotIndex()));
+                return;
+            }
+            simSelectorButton.setContentDescription(getString(R.string.conversation_sim_unknown));
+        }catch(RuntimeException e){simSelectorButton.setContentDescription(getString(R.string.conversation_sim_label));}
     }
 
     private String localizedSimLabel(String raw,int slot){
